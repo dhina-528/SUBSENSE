@@ -8,24 +8,35 @@ import {
   AlertTriangle,
   Repeat,
 } from 'lucide-react';
-import { mockDashboardActivities, DashboardActivityItem } from '@/data';
 
-export function ActivityFeed() {
-  const activities = mockDashboardActivities;
+export interface LiveActivityItem {
+  id: string;
+  type: string;
+  title: string;
+  description: string;
+  timestamp: string;
+}
 
-  const getActivityIcon = (iconType: DashboardActivityItem['iconType']) => {
-    switch (iconType) {
-      case 'repeat':
-        return Repeat;
-      case 'receipt':
-        return Receipt;
-      case 'credit-card':
-        return CreditCard;
-      case 'alert':
-        return AlertTriangle;
-      default:
-        return Tag;
+interface ActivityFeedProps {
+  activities?: LiveActivityItem[];
+}
+
+export function ActivityFeed({ activities = [] }: ActivityFeedProps) {
+  const getActivityAppearance = (type: string) => {
+    const t = type.toLowerCase();
+    if (t.includes('payment')) {
+      return { Icon: CreditCard, color: 'text-emerald-700 border-emerald-200' };
     }
+    if (t.includes('invoice')) {
+      return { Icon: Receipt, color: 'text-burgundy border-burgundy/30' };
+    }
+    if (t.includes('risk') || t.includes('overdue') || t.includes('cancel')) {
+      return { Icon: AlertTriangle, color: 'text-crimson border-crimson/30' };
+    }
+    if (t.includes('sub') || t.includes('renew')) {
+      return { Icon: Repeat, color: 'text-espresso border-blush' };
+    }
+    return { Icon: Tag, color: 'text-stone-grey-dark border-blush' };
   };
 
   return (
@@ -50,16 +61,14 @@ export function ActivityFeed() {
         </div>
       ) : (
         <div className="relative pl-6 space-y-4">
-          {/* Timeline vertical bar */}
           <div className="absolute left-2.5 top-2 bottom-2 w-0.5 bg-blush" />
 
           {activities.map((item) => {
-            const Icon = getActivityIcon(item.iconType);
+            const { Icon, color } = getActivityAppearance(item.type);
             return (
               <div key={item.id} className="relative flex items-start gap-3 text-xs group">
-                {/* Dot */}
                 <div
-                  className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 -ml-[25px] bg-white ${item.color}`}
+                  className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 -ml-[25px] bg-white ${color}`}
                 >
                   <Icon className="w-2.5 h-2.5" />
                 </div>
@@ -68,7 +77,7 @@ export function ActivityFeed() {
                   <div className="flex items-center justify-between gap-2 mb-0.5">
                     <h5 className="font-bold text-espresso text-xs">{item.title}</h5>
                     <span className="text-[10px] text-stone-grey shrink-0 font-mono">
-                      {item.time}
+                      {item.timestamp}
                     </span>
                   </div>
                   <p className="text-[11px] text-stone-grey-dark leading-relaxed">

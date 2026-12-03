@@ -2,21 +2,40 @@
 
 import React, { useState } from 'react';
 import { ShieldAlert, Check } from 'lucide-react';
-import { mockRenewalRisks } from '@/data';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { BackendRenewalRiskItem } from '@/lib/api';
 
-export function RenewalRiskOverview() {
+interface RenewalRiskOverviewProps {
+  items?: BackendRenewalRiskItem[];
+  onTriggerAction?: (subscriptionId: string, customerName: string) => Promise<void> | void;
+}
+
+export function RenewalRiskOverview({
+  items = [],
+  onTriggerAction,
+}: RenewalRiskOverviewProps) {
   const [triggeredIds, setTriggeredIds] = useState<string[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const highRiskCount = mockRenewalRisks.filter((r) => r.riskLevel === 'HIGH').length;
+  const highRiskCount = items.filter((r) => r.renewal_risk === 'HIGH').length;
 
-  const handleTriggerAction = (id: string, customerName: string) => {
-    if (triggeredIds.includes(id)) return;
-    setTriggeredIds((prev) => [...prev, id]);
-    setActionNotice(`Mitigation playbook queued for ${customerName}.`);
+  const handleTriggerAction = async (id: string, customerName: string) => {
+    if (triggeredIds.includes(id) || busyId === id) return;
+    setBusyId(id);
+    try {
+      await onTriggerAction?.(id, customerName);
+      setTriggeredIds((prev) => [...prev, id]);
+      setActionNotice(`Renewal intervention reminder logged for ${customerName}.`);
+    } catch (err) {
+      setActionNotice(
+        err instanceof Error ? err.message : `Failed to trigger action for ${customerName}.`
+      );
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -31,7 +50,7 @@ export function RenewalRiskOverview() {
               Renewal Risk Detection
             </h3>
             <p className="text-[11px] text-stone-grey">
-              AI predictive model flagging early churn signals &amp; billing friction
+              Deterministic churn &amp; payment friction heuristics across active contracts
             </p>
           </div>
         </div>
@@ -53,59 +72,57 @@ export function RenewalRiskOverview() {
         </div>
       )}
 
-      {mockRenewalRisks.length === 0 ? (
+      {items.length === 0 ? (
         <div className="py-10 text-center text-xs text-stone-grey">
           No renewal risk alerts detected across active subscriptions.
         </div>
       ) : (
         <div className="space-y-3">
-          {mockRenewalRisks.map((risk) => {
-            const isTriggered = triggeredIds.includes(risk.id);
+          {items.map((risk) => {
+            const isTriggered = triggeredIds.includes(risk.subscription_id);
 
             return (
               <div
-                key={risk.id}
+                key={risk.subscription_id}
                 className="p-3.5 rounded-lg bg-ivory/60 border border-blush hover:bg-white transition-all space-y-2.5"
               >
-                {/* Top row */}
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-bold text-xs text-espresso">{risk.customerName}</p>
+                    <p className="font-bold text-xs text-espresso">{risk.customer_name}</p>
                     <p className="text-[10px] text-stone-grey font-mono">
-                      {risk.subscriptionNumber} · Contract: {formatCurrency(risk.contractValue)}
+                      {risk.subscription_number} · At Risk: {formatCurrency(Number(risk.estimated_revenue_at_risk))}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-right">
                       <span className="text-[10px] text-stone-grey uppercase font-bold">Score</span>
                       <p className="font-mono font-black text-xs text-crimson">
-                        {risk.riskScore}/100
+                        {risk.risk_score}/100
                       </p>
                     </div>
-                    <StatusBadge status={risk.riskLevel} size="sm" />
+                    <StatusBadge status={risk.renewal_risk} size="sm" />
                   </div>
                 </div>
 
-                {/* Risk factor and action */}
                 <div className="p-2.5 rounded bg-white border border-blush/80 text-[11px] space-y-1">
                   <p className="text-stone-grey">
-                    <strong className="text-espresso">Primary Signal:</strong> {risk.primaryRiskFactor}
+                    <strong className="text-espresso">Primary Signal:</strong>{' '}
+                    {risk.contributing_factors[0] || 'Contract review recommended'}
                   </p>
                   <p className="text-crimson font-medium">
-                    <strong>Recommended Action:</strong> {risk.recommendedAction}
+                    <strong>Recommended Action:</strong> {risk.recommended_action}
                   </p>
                 </div>
 
-                {/* Action footer */}
                 <div className="flex items-center justify-between text-xs pt-1">
                   <span className="text-[10.5px] text-stone-grey">
-                    Due in {risk.daysUntilExpiry} days ({formatDate(risk.expiryDate)})
+                    Due in {risk.days_to_expiry} days ({formatDate(risk.expiry_date)})
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={isTriggered}
-                    onClick={() => handleTriggerAction(risk.id, risk.customerName)}
+                    disabled={isTriggered || busyId === risk.subscription_id}
+                    onClick={() => handleTriggerAction(risk.subscription_id, risk.customer_name)}
                     className="text-xs px-2.5 py-0.5 text-crimson hover:bg-crimson/10 border-crimson/30"
                   >
                     {isTriggered ? (
@@ -114,7 +131,7 @@ export function RenewalRiskOverview() {
                         <span>Action Queued</span>
                       </>
                     ) : (
-                      <span>Trigger Action</span>
+                      <span>{busyId === risk.subscription_id ? 'Queueing...' : 'Trigger Action'}</span>
                     )}
                   </Button>
                 </div>

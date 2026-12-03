@@ -12,14 +12,20 @@ import {
   Legend,
 } from 'recharts';
 import { formatCurrency } from '@/lib/formatters';
-import { mockRevenueSeries } from '@/data';
 import { DatePeriod } from './PageHeader';
+
+export interface RevenueSeriesPoint {
+  label: string;
+  mrr: number;
+  collected: number;
+}
 
 interface RevenueChartProps {
   period: DatePeriod;
+  data?: RevenueSeriesPoint[];
 }
 
-export function RevenueChart({ period }: RevenueChartProps) {
+export function RevenueChart({ period, data }: RevenueChartProps) {
   const [metricView, setMetricView] = useState<'both' | 'mrr' | 'collected'>('both');
   const [isMounted, setIsMounted] = useState(false);
 
@@ -27,7 +33,8 @@ export function RevenueChart({ period }: RevenueChartProps) {
     setIsMounted(true);
   }, []);
 
-  const chartData = mockRevenueSeries[period] ?? mockRevenueSeries.year ?? [];
+  const chartData = data ?? [];
+  void period;
   const totalMrr = chartData.reduce((sum, point) => sum + point.mrr, 0);
   const totalCollected = chartData.reduce((sum, point) => sum + point.collected, 0);
 
@@ -144,7 +151,7 @@ export function RevenueChart({ period }: RevenueChartProps) {
               <CartesianGrid strokeDasharray="3 3" stroke="#E8DAD5" vertical={false} />
 
               <XAxis
-                dataKey="month"
+                dataKey="label"
                 stroke="#9D9695"
                 fontSize={11}
                 tickLine={false}

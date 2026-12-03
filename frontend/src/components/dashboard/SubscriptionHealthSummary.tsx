@@ -2,16 +2,25 @@
 
 import React from 'react';
 import { Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { mockHealthMetrics } from '@/data';
 import { formatCurrency } from '@/lib/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { BackendHealthScoreItem } from '@/lib/api';
 
-export function SubscriptionHealthSummary() {
+interface SubscriptionHealthSummaryProps {
+  items?: BackendHealthScoreItem[];
+  averageScore?: number;
+}
+
+export function SubscriptionHealthSummary({
+  items = [],
+  averageScore,
+}: SubscriptionHealthSummaryProps) {
   const averageHealth =
-    mockHealthMetrics.length > 0
+    typeof averageScore === 'number'
+      ? Math.round(averageScore)
+      : items.length > 0
       ? Math.round(
-          mockHealthMetrics.reduce((sum, item) => sum + item.healthScore, 0) /
-            mockHealthMetrics.length
+          items.reduce((sum, item) => sum + item.health_score, 0) / items.length
         )
       : 0;
 
@@ -38,7 +47,7 @@ export function SubscriptionHealthSummary() {
               Subscription Health Scoreboard
             </h3>
             <p className="text-[11px] text-stone-grey">
-              Multivariable account health, feature engagement &amp; reliability
+              Multivariable account health, payment reliability &amp; contract status
             </p>
           </div>
         </div>
@@ -47,58 +56,55 @@ export function SubscriptionHealthSummary() {
         </span>
       </div>
 
-      {mockHealthMetrics.length === 0 ? (
+      {items.length === 0 ? (
         <div className="py-10 text-center text-xs text-stone-grey">
           No subscription health telemetry available.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {mockHealthMetrics.map((item) => (
-          <div
-            key={item.id}
-            className="p-3.5 rounded-lg bg-ivory/60 border border-blush hover:bg-white transition-all space-y-3"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-bold text-xs text-espresso">{item.customerName}</p>
-                <p className="text-[10.5px] text-stone-grey font-mono">
-                  {item.activeSubscriptionsCount} Subscriptions · {formatCurrency(item.mrr)} MRR
-                </p>
+          {items.map((item) => (
+            <div
+              key={item.subscription_id}
+              className="p-3.5 rounded-lg bg-ivory/60 border border-blush hover:bg-white transition-all space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="min-w-0">
+                  <p className="font-bold text-xs text-espresso truncate">{item.customer_name}</p>
+                  <p className="text-[10.5px] text-stone-grey font-mono">
+                    {item.subscription_number} · {formatCurrency(Number(item.mrr))} MRR
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] text-stone-grey uppercase font-bold">Health</span>
+                  <p className="text-base font-black text-espresso font-mono">
+                    {item.health_score}
+                    <span className="text-[10px] text-stone-grey font-normal">/100</span>
+                  </p>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="text-[10px] text-stone-grey uppercase font-bold">Health</span>
-                <p className="text-base font-black text-espresso font-mono">
-                  {item.healthScore}
-                  <span className="text-[10px] text-stone-grey font-normal">/100</span>
-                </p>
-              </div>
-            </div>
 
-            {/* Health Bar */}
-            <div className="h-2 rounded-full bg-ivory-dark overflow-hidden border border-blush">
-              <div
-                className={`h-full rounded-full ${
-                  item.healthScore >= 80
-                    ? 'bg-emerald-600'
-                    : item.healthScore >= 60
-                    ? 'bg-amber-500'
-                    : 'bg-crimson'
-                }`}
-                style={{ width: `${item.healthScore}%` }}
-              />
-            </div>
-
-            {/* Metadata Badges */}
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-blush/60">
-              <div className="flex items-center text-[10.5px] font-semibold text-stone-grey">
-                {getTrendIcon(item.usageTrend)}
-                <span>{item.usageTrend}</span>
+              <div className="h-2 rounded-full bg-ivory-dark overflow-hidden border border-blush">
+                <div
+                  className={`h-full rounded-full ${
+                    item.health_score >= 80
+                      ? 'bg-emerald-600'
+                      : item.health_score >= 60
+                      ? 'bg-amber-500'
+                      : 'bg-crimson'
+                  }`}
+                  style={{ width: `${item.health_score}%` }}
+                />
               </div>
-              <StatusBadge status={item.paymentReliability} size="sm" />
+
+              <div className="flex items-center justify-between text-xs pt-1 border-t border-blush/60">
+                <div className="flex items-center text-[10.5px] font-semibold text-stone-grey">
+                  {getTrendIcon(item.trend)}
+                  <span>{item.trend}</span>
+                </div>
+                <StatusBadge status={item.health_category} size="sm" />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
         </div>
       )}
     </div>

@@ -12,20 +12,28 @@ import {
   Legend,
 } from 'recharts';
 import { DatePeriod } from './PageHeader';
-import { mockSubscriptionGrowth } from '@/data';
+
+export interface SubscriptionSeriesPoint {
+  label: string;
+  active: number;
+  newSubs: number;
+  churned: number;
+}
 
 interface SubscriptionChartProps {
   period: DatePeriod;
+  data?: SubscriptionSeriesPoint[];
 }
 
-export function SubscriptionChart({ period }: SubscriptionChartProps) {
+export function SubscriptionChart({ period, data }: SubscriptionChartProps) {
+  void period;
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  const chartData = mockSubscriptionGrowth[period] ?? mockSubscriptionGrowth.year ?? [];
+  const chartData = data ?? [];
   const firstActive = chartData[0]?.active ?? 0;
   const lastActive = chartData[chartData.length - 1]?.active ?? 0;
   const netGrowthPercent =
@@ -99,7 +107,7 @@ export function SubscriptionChart({ period }: SubscriptionChartProps) {
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#E8DAD5" vertical={false} />
               <XAxis
-                dataKey="month"
+                dataKey="label"
                 stroke="#9D9695"
                 fontSize={11}
                 tickLine={false}

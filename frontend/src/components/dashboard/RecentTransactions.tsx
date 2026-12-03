@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { Search, Eye, X, Receipt, Download } from 'lucide-react';
-import { mockInvoices } from '@/data';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -12,11 +11,13 @@ import { Invoice } from '@/types';
 export type TransactionStatusFilter = 'ALL' | 'PAID' | 'CONFIRMED' | 'DRAFT';
 
 interface RecentTransactionsProps {
+  invoices?: Invoice[];
   statusFilter?: TransactionStatusFilter;
   onStatusFilterChange?: (filter: TransactionStatusFilter) => void;
 }
 
 export function RecentTransactions({
+  invoices = [],
   statusFilter: controlledStatusFilter,
   onStatusFilterChange,
 }: RecentTransactionsProps = {}) {
@@ -55,7 +56,7 @@ export function RecentTransactions({
   };
 
   // Filter invoices based on search & status
-  const filteredInvoices = mockInvoices.filter((inv) => {
+  const filteredInvoices = invoices.filter((inv) => {
     const matchesSearch =
       inv.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       inv.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||

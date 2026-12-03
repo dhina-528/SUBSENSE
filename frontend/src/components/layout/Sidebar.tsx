@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
@@ -21,7 +21,8 @@ import {
   AlertTriangle,
   Settings,
   X,
-  UserCheck,
+  LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types';
@@ -48,7 +49,8 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
-  const { currentUser, currentRole, switchRole } = useAuth();
+  const router = useRouter();
+  const { currentUser, currentRole, isAuthenticated, logout } = useAuth();
 
   const sections: NavSection[] = [
     {
@@ -80,10 +82,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     {
       title: 'Intelligence Suite',
       items: [
-        { label: 'AI Assistant', href: '/intelligence/assistant', icon: Bot, badge: 'AI' },
-        { label: 'Renewal Risk', href: '/intelligence/renewal-risk', icon: ShieldAlert },
-        { label: 'Subscription Health', href: '/intelligence/health-score', icon: Activity },
-        { label: 'Invoice Anomalies', href: '/intelligence/invoice-anomalies', icon: AlertTriangle },
+        { label: 'AI Assistant', href: '/intelligence/assistant', icon: Bot, badge: 'AI', roles: ['ADMIN', 'STAFF'] },
+        { label: 'Renewal Risk', href: '/intelligence/renewal-risk', icon: ShieldAlert, roles: ['ADMIN', 'STAFF'] },
+        { label: 'Subscription Health', href: '/intelligence/health-score', icon: Activity, roles: ['ADMIN', 'STAFF'] },
+        { label: 'Invoice Anomalies', href: '/intelligence/invoice-anomalies', icon: AlertTriangle, roles: ['ADMIN', 'STAFF'] },
       ],
     },
     {
@@ -187,44 +189,49 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </div>
 
-        {/* Persona Quick Switcher (Footer) */}
+        {/* Authenticated Session Footer */}
         <div className="p-3 m-3 rounded-xl bg-[#1D1715] border border-white/5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#9D9695]">
-              Active Persona
+              Signed-In Role
             </span>
-            <span className="flex items-center gap-1 text-[10px] text-[#D93645] font-semibold">
-              <UserCheck className="w-3 h-3" />
-              Switch
+            <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#D93645]/20 text-[#FF7A87] font-bold">
+              <ShieldCheck className="w-3 h-3" />
+              {currentRole}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 p-1 bg-black/40 rounded-lg text-[10px] text-center font-medium">
-            {(['ADMIN', 'STAFF', 'CUSTOMER'] as UserRole[]).map((role) => (
-              <button
-                key={role}
-                onClick={() => switchRole(role)}
-                className={cn(
-                  'py-1 rounded cursor-pointer transition-colors capitalize text-[10.5px]',
-                  currentRole === role
-                    ? 'bg-[#D93645] text-white font-bold shadow-xs'
-                    : 'text-[#9D9695] hover:text-white'
-                )}
-              >
-                {role.toLowerCase()}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#541415] to-[#D93645] flex items-center justify-center text-xs font-bold text-white shrink-0">
               {currentUser.name.charAt(0)}
             </div>
-            <div className="overflow-hidden leading-tight min-w-0">
+            <div className="overflow-hidden leading-tight min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">{currentUser.name}</p>
               <p className="text-[10px] text-[#9D9695] truncate font-mono">{currentUser.email}</p>
             </div>
           </div>
+
+          {isAuthenticated ? (
+            <button
+              onClick={async () => {
+                await logout();
+                onClose();
+                router.push('/login');
+              }}
+              className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-[#D93645]/20 text-[#D4D0CE] hover:text-white text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 text-[#D93645]" />
+              Sign Out
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              onClick={onClose}
+              className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-[#D93645] text-white text-[11px] font-semibold"
+            >
+              Sign In
+            </Link>
+          )}
         </div>
       </aside>
     </>

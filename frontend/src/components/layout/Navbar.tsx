@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Menu,
   Search,
@@ -12,6 +12,7 @@ import {
   Building2,
   ChevronRight,
   Home,
+  ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ProfileDropdown } from './ProfileDropdown';
@@ -28,9 +29,38 @@ export function Navbar({
   unreadCount = 2,
 }: NavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { currentUser, currentRole } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const searchDestinations = useMemo(() => {
+    const items = [
+      { label: 'Dashboard Overview', href: '/', keywords: 'overview mrr arr kpi home', roles: ['ADMIN', 'STAFF', 'CUSTOMER'] },
+      { label: 'Subscriptions', href: '/subscriptions', keywords: 'sub active pause close renew', roles: ['ADMIN', 'STAFF', 'CUSTOMER'] },
+      { label: 'Invoices', href: '/invoices', keywords: 'inv billing overdue draft paid', roles: ['ADMIN', 'STAFF', 'CUSTOMER'] },
+      { label: 'Payments', href: '/payments', keywords: 'pay card ach transfer receipt', roles: ['ADMIN', 'STAFF', 'CUSTOMER'] },
+      { label: 'Customers', href: '/customers', keywords: 'accounts client company tenant', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Products & Variants', href: '/products', keywords: 'catalog sku software service', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Subscription Plans', href: '/plans', keywords: 'tier recurring pricing billing frequency', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Quotations', href: '/quotations', keywords: 'quote proposal convert draft', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Discounts', href: '/discounts', keywords: 'promo coupon code', roles: ['ADMIN'] },
+      { label: 'Taxes', href: '/taxes', keywords: 'gst vat rate compound', roles: ['ADMIN'] },
+      { label: 'Analytics', href: '/analytics', keywords: 'arpa ltv revenue collection chart', roles: ['ADMIN', 'STAFF'] },
+      { label: 'AI Assistant', href: '/intelligence/assistant', keywords: 'copilot ai chat intelligence', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Renewal Risk', href: '/intelligence/renewal-risk', keywords: 'churn risk expiry reminders', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Health Score', href: '/intelligence/health-score', keywords: 'health score operational', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Invoice Anomalies', href: '/intelligence/invoice-anomalies', keywords: 'anomaly fraud overdue duplicate', roles: ['ADMIN', 'STAFF'] },
+      { label: 'Settings', href: '/settings', keywords: 'users staff rbac password policy', roles: ['ADMIN', 'STAFF', 'CUSTOMER'] },
+    ].filter((i) => i.roles.includes(currentRole));
+
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return [];
+    return items.filter(
+      (i) => i.label.toLowerCase().includes(q) || i.keywords.toLowerCase().includes(q)
+    );
+  }, [globalSearch, currentRole]);
 
   // Generate dynamic breadcrumbs from path
   const nonRoutableSegments = new Set(['intelligence']);
@@ -96,19 +126,81 @@ export function Navbar({
       {/* Right: Search, Role Badge, Notifications & Profile */}
       <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
         {/* Search Field */}
-        <div className="relative w-44 md:w-60 hidden sm:block">
+        <div className="relative w-44 md:w-64 hidden sm:block">
           <Search className="w-3.5 h-3.5 text-stone-grey absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={globalSearch}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && globalSearch.trim()) {
+                const target = searchDestinations[0]?.href || `/subscriptions?search=${encodeURIComponent(globalSearch.trim())}`;
+                router.push(target);
+                setGlobalSearch('');
+                setSearchFocused(false);
+              }
+            }}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            placeholder="Search subscriptions, customers..."
+            placeholder="Jump or search..."
             className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg text-ivory/80 placeholder:text-stone-grey/70 focus:outline-none focus:ring-1 focus:ring-crimson transition-colors"
             style={{
               background: 'rgba(255,255,255,0.07)',
               border: '1px solid rgba(232,218,213,0.15)',
             }}
           />
+          {searchFocused && globalSearch.trim().length > 0 && (
+            <div
+              className="absolute right-0 top-10 w-72 rounded-xl py-1.5 z-40 shadow-xl"
+              style={{
+                background: '#EDE6DF',
+                border: '1px solid #DDD0C9',
+              }}
+            >
+              {searchDestinations.slice(0, 4).map((item) => (
+                <button
+                  key={item.href}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    router.push(item.href);
+                    setGlobalSearch('');
+                    setSearchFocused(false);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 text-xs text-espresso hover:bg-espresso/10 text-left cursor-pointer"
+                >
+                  <span className="font-semibold">{item.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-crimson" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  router.push(`/subscriptions?search=${encodeURIComponent(globalSearch.trim())}`);
+                  setGlobalSearch('');
+                  setSearchFocused(false);
+                }}
+                className="w-full flex items-center justify-between px-3 py-2 text-xs text-crimson hover:bg-crimson/10 text-left border-t border-espresso/10 mt-1 cursor-pointer"
+              >
+                <span className="truncate">Find &ldquo;{globalSearch.trim()}&rdquo; in Subscriptions</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  router.push(`/invoices?search=${encodeURIComponent(globalSearch.trim())}`);
+                  setGlobalSearch('');
+                  setSearchFocused(false);
+                }}
+                className="w-full flex items-center justify-between px-3 py-2 text-xs text-espresso hover:bg-espresso/10 text-left cursor-pointer"
+              >
+                <span className="truncate">Find &ldquo;{globalSearch.trim()}&rdquo; in Invoices</span>
+                <ArrowRight className="w-3.5 h-3.5 text-stone-grey shrink-0" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Role Indicator Badge */}

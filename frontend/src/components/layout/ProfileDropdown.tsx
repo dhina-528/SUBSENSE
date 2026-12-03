@@ -2,15 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { UserRole } from '@/types';
 import {
   Settings,
   Lock,
   LogOut,
-  UserCheck,
+  ShieldCheck,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 interface ProfileDropdownProps {
   isOpen: boolean;
@@ -18,7 +17,8 @@ interface ProfileDropdownProps {
 }
 
 export function ProfileDropdown({ isOpen, onClose }: ProfileDropdownProps) {
-  const { currentUser, currentRole, switchRole } = useAuth();
+  const router = useRouter();
+  const { currentUser, currentRole, logout } = useAuth();
 
   if (!isOpen) return null;
 
@@ -58,37 +58,16 @@ export function ProfileDropdown({ isOpen, onClose }: ProfileDropdownProps) {
           </div>
         </div>
 
-        {/* Persona Quick Switcher */}
+        {/* Active Session Status */}
         <div
-          className="p-3"
+          className="px-4 py-2.5 flex items-center justify-between text-[11px]"
           style={{ borderBottom: '1px solid rgba(53,44,41,0.10)', background: 'rgba(53,44,41,0.04)' }}
         >
-          <p className="text-[10px] font-bold uppercase tracking-wider text-stone-grey mb-2 flex items-center gap-1">
-            <UserCheck className="w-3.5 h-3.5 text-crimson" />
-            <span>Switch Active Persona</span>
-          </p>
-          <div
-            className="grid grid-cols-3 gap-1 p-1 rounded-lg text-[10px] text-center font-medium"
-            style={{ background: 'rgba(53,44,41,0.06)', border: '1px solid rgba(53,44,41,0.08)' }}
-          >
-            {(['ADMIN', 'STAFF', 'CUSTOMER'] as UserRole[]).map((role) => (
-              <button
-                key={role}
-                onClick={() => {
-                  switchRole(role);
-                  onClose();
-                }}
-                className={cn(
-                  'py-1 rounded cursor-pointer transition-colors capitalize font-semibold',
-                  currentRole === role
-                    ? 'bg-crimson text-ivory shadow-sm'
-                    : 'text-stone-grey-dark hover:text-espresso hover:bg-white/40'
-                )}
-              >
-                {role.toLowerCase()}
-              </button>
-            ))}
-          </div>
+          <span className="font-semibold text-stone-grey-dark flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+            JWT Session Active
+          </span>
+          <span className="text-[10px] font-mono text-stone-grey">RBAC Enforced</span>
         </div>
 
         {/* Navigation links */}
@@ -110,9 +89,10 @@ export function ProfileDropdown({ isOpen, onClose }: ProfileDropdownProps) {
             <span>Password &amp; Security</span>
           </Link>
           <button
-            onClick={() => {
-              alert('Sign out simulated in Phase 2 demo!');
+            onClick={async () => {
+              await logout();
               onClose();
+              router.push('/login');
             }}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-crimson hover:bg-crimson/10 transition-colors text-left cursor-pointer"
           >
