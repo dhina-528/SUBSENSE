@@ -5,7 +5,7 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { mockPlans } from '@/data';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/formatters';
-import { Plus, Check } from 'lucide-react';
+import { Plus, Check, X } from 'lucide-react';
 
 export default function PlansPage() {
   return (
@@ -70,19 +70,35 @@ export default function PlansPage() {
                     Plan Lifecycle Policy
                   </p>
                   <div className="flex items-center gap-2 text-stone-grey-dark">
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    {plan.policies.canAutoClose ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <X className="w-3.5 h-3.5 text-stone-grey" />
+                    )}
                     <span>Auto-close on end: {plan.policies.canAutoClose ? 'Yes' : 'No'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-stone-grey-dark">
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    {plan.policies.canCloseEarly ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <X className="w-3.5 h-3.5 text-stone-grey" />
+                    )}
                     <span>Customer early termination: {plan.policies.canCloseEarly ? 'Allowed' : 'Locked'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-stone-grey-dark">
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    {plan.policies.canPause ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <X className="w-3.5 h-3.5 text-stone-grey" />
+                    )}
                     <span>Temporary suspension: {plan.policies.canPause ? 'Supported' : 'Disabled'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-stone-grey-dark">
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    {plan.policies.canRenew ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <X className="w-3.5 h-3.5 text-stone-grey" />
+                    )}
                     <span>Early renewal: {plan.policies.canRenew ? 'Enabled' : 'Disabled'}</span>
                   </div>
                 </div>

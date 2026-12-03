@@ -3,7 +3,11 @@
 import React, { useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
-import { NotificationPanel } from './NotificationPanel';
+import {
+  NotificationPanel,
+  INITIAL_NOTIFICATIONS,
+  NotificationItem,
+} from './NotificationPanel';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -12,6 +16,10 @@ interface DashboardShellProps {
 export function DashboardShell({ children }: DashboardShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] =
+    useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <div className="flex min-h-screen bg-ivory text-espresso">
@@ -26,7 +34,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
         <Navbar
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           onOpenNotifications={() => setIsNotificationsOpen(true)}
-          unreadCount={3}
+          unreadCount={unreadCount}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
@@ -38,6 +46,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
       <NotificationPanel
         isOpen={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
+        notifications={notifications}
+        onMarkAsRead={(id) =>
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+          )
+        }
+        onMarkAllAsRead={() =>
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+        }
+        onClearAll={() => setNotifications([])}
       />
     </div>
   );

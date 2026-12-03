@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -18,6 +18,12 @@ interface SubscriptionChartProps {
 }
 
 export function SubscriptionChart({ period }: SubscriptionChartProps) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   const dataByPeriod: Record<
     DatePeriod,
     { month: string; active: number; newSubs: number; churned: number }[]
@@ -108,52 +114,56 @@ export function SubscriptionChart({ period }: SubscriptionChartProps) {
       </div>
 
       <div className="w-full h-72">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={chartData}
-            margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" stroke="#E8DAD5" vertical={false} />
-            <XAxis
-              dataKey="month"
-              stroke="#9D9695"
-              fontSize={11}
-              tickLine={false}
-              axisLine={{ stroke: '#E8DAD5' }}
-            />
-            <YAxis
-              stroke="#9D9695"
-              fontSize={11}
-              tickLine={false}
-              axisLine={false}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend
-              verticalAlign="top"
-              align="right"
-              iconType="circle"
-              wrapperStyle={{ paddingBottom: '12px', fontSize: '11px' }}
-            />
-            <Bar
-              dataKey="active"
-              name="Active Subscriptions"
-              fill="#541415"
-              radius={[4, 4, 0, 0]}
-            />
-            <Bar
-              dataKey="newSubs"
-              name="New Activations"
-              fill="#D93645"
-              radius={[4, 4, 0, 0]}
-            />
-            <Bar
-              dataKey="churned"
-              name="Paused / Churned"
-              fill="#9D9695"
-              radius={[4, 4, 0, 0]}
-            />
-          </BarChart>
-        </ResponsiveContainer>
+        {isMounted ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={chartData}
+              margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="#E8DAD5" vertical={false} />
+              <XAxis
+                dataKey="month"
+                stroke="#9D9695"
+                fontSize={11}
+                tickLine={false}
+                axisLine={{ stroke: '#E8DAD5' }}
+              />
+              <YAxis
+                stroke="#9D9695"
+                fontSize={11}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend
+                verticalAlign="top"
+                align="right"
+                iconType="circle"
+                wrapperStyle={{ paddingBottom: '12px', fontSize: '11px' }}
+              />
+              <Bar
+                dataKey="active"
+                name="Active Subscriptions"
+                fill="#541415"
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="newSubs"
+                name="New Activations"
+                fill="#D93645"
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="churned"
+                name="Paused / Churned"
+                fill="#9D9695"
+                radius={[4, 4, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="w-full h-full rounded-lg bg-ivory/60 animate-pulse" />
+        )}
       </div>
     </div>
   );

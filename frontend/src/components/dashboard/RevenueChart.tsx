@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AreaChart,
   Area,
@@ -20,6 +20,11 @@ interface RevenueChartProps {
 
 export function RevenueChart({ period }: RevenueChartProps) {
   const [metricView, setMetricView] = useState<'both' | 'mrr' | 'collected'>('both');
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Realistic revenue datasets adapted for selected period
   const dataByPeriod: Record<
@@ -152,7 +157,8 @@ export function RevenueChart({ period }: RevenueChartProps) {
 
       {/* Chart Canvas */}
       <div className="w-full h-72">
-        <ResponsiveContainer width="100%" height="100%">
+        {isMounted ? (
+          <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={chartData}
             margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
@@ -222,6 +228,9 @@ export function RevenueChart({ period }: RevenueChartProps) {
             )}
           </AreaChart>
         </ResponsiveContainer>
+        ) : (
+          <div className="w-full h-full rounded-lg bg-ivory/60 animate-pulse" />
+        )}
       </div>
     </div>
   );

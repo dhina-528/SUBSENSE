@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   DollarSign,
   Repeat,
@@ -24,6 +24,15 @@ import { mockSubscriptions, mockInvoices, mockPayments } from '@/data';
 export default function DashboardPage() {
   const [period, setPeriod] = useState<DatePeriod>('year');
   const [isExporting, setIsExporting] = useState(false);
+  const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportTimerRef.current) {
+        clearTimeout(exportTimerRef.current);
+      }
+    };
+  }, []);
 
   // Period-adjusted KPI metrics
   const kpiData: Record<
@@ -105,7 +114,10 @@ export default function DashboardPage() {
 
   const handleExportReport = () => {
     setIsExporting(true);
-    setTimeout(() => {
+    if (exportTimerRef.current) {
+      clearTimeout(exportTimerRef.current);
+    }
+    exportTimerRef.current = setTimeout(() => {
       exportRevenueReportCsv({
         subscriptions: mockSubscriptions,
         invoices: mockInvoices,

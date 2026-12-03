@@ -140,6 +140,13 @@ export default function SubscriptionsPage() {
                     </td>
                   </tr>
                 ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-xs text-stone-grey">
+                      No subscriptions match the current search or status filter.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

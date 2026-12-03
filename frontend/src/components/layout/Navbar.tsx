@@ -33,13 +33,14 @@ export function Navbar({
   const [globalSearch, setGlobalSearch] = useState('');
 
   // Generate dynamic breadcrumbs from path
+  const nonRoutableSegments = new Set(['intelligence']);
   const pathSegments = pathname.split('/').filter(Boolean);
   const breadcrumbItems = pathSegments.map((segment, index) => {
     const href = '/' + pathSegments.slice(0, index + 1).join('/');
     const title = segment
       .replace(/-/g, ' ')
       .replace(/\b\w/g, (c) => c.toUpperCase());
-    return { title, href };
+    return { title, href, isRoutable: !nonRoutableSegments.has(segment) };
   });
 
   return (
@@ -75,8 +76,8 @@ export function Navbar({
             breadcrumbItems.map((item, idx) => (
               <React.Fragment key={item.href}>
                 <ChevronRight className="w-3.5 h-3.5 text-stone-grey/40 shrink-0" />
-                {idx === breadcrumbItems.length - 1 ? (
-                  <span className="font-bold text-ivory/90 truncate">
+                {idx === breadcrumbItems.length - 1 || !item.isRoutable ? (
+                  <span className={idx === breadcrumbItems.length - 1 ? 'font-bold text-ivory/90 truncate' : 'text-stone-grey truncate'}>
                     {item.title}
                   </span>
                 ) : (
@@ -112,7 +113,7 @@ export function Navbar({
 
         {/* Role Indicator Badge */}
         <div
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs hidden md:flex"
+          className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs"
           style={{
             background: 'rgba(84,20,21,0.35)',
             border: '1px solid rgba(217,54,69,0.25)',

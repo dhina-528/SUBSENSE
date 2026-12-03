@@ -94,17 +94,17 @@ export function ProfileDropdown({ isOpen, onClose }: ProfileDropdownProps) {
         {/* Navigation links */}
         <div className="p-1 text-xs">
           <Link
-            href="/settings"
+            href="/settings#company-info"
             onClick={onClose}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-espresso transition-colors hover:bg-espresso/8"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-espresso transition-colors hover:bg-espresso/10"
           >
             <Settings className="w-4 h-4 text-stone-grey" />
             <span>Account Settings</span>
           </Link>
           <Link
-            href="/settings"
+            href="/settings#password-policy"
             onClick={onClose}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-espresso transition-colors hover:bg-espresso/8"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-espresso transition-colors hover:bg-espresso/10"
           >
             <Lock className="w-4 h-4 text-stone-grey" />
             <span>Password &amp; Security</span>
@@ -114,10 +114,7 @@ export function ProfileDropdown({ isOpen, onClose }: ProfileDropdownProps) {
               alert('Sign out simulated in Phase 2 demo!');
               onClose();
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-crimson transition-colors text-left cursor-pointer"
-            style={{ ':hover': { background: 'rgba(217,54,69,0.08)' } } as React.CSSProperties}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(217,54,69,0.08)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-crimson hover:bg-crimson/10 transition-colors text-left cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>

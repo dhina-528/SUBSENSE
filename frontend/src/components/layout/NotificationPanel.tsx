@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { X, Bell, AlertCircle, CheckCircle2, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
-interface NotificationItem {
+export interface NotificationItem {
   id: string;
   title: string;
   message: string;
@@ -13,63 +13,91 @@ interface NotificationItem {
   type: 'alert' | 'success' | 'warning' | 'info';
 }
 
+export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-01',
+    title: 'Invoice Past Due (15 Days)',
+    message: 'INV-2026-0842 for Apex Logistics ($22,862.40) requires payment follow-up.',
+    time: '10m ago',
+    read: false,
+    type: 'alert',
+  },
+  {
+    id: 'notif-02',
+    title: 'Subscription Confirmed',
+    message: 'Subscription SUB-2026-0102 for Lumina Creative Studio was confirmed.',
+    time: '1h ago',
+    read: false,
+    type: 'success',
+  },
+  {
+    id: 'notif-03',
+    title: 'High Renewal Risk Detected',
+    message: 'AI assistant flagged Apex Logistics contract renewal due to unpaid invoices.',
+    time: '3h ago',
+    read: false,
+    type: 'warning',
+  },
+  {
+    id: 'notif-04',
+    title: 'Billing Cycle Ready',
+    message: 'November 1st automated recurring invoice run is scheduled and ready.',
+    time: '5h ago',
+    read: true,
+    type: 'info',
+  },
+];
+
 interface NotificationPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  notifications?: NotificationItem[];
+  onMarkAsRead?: (id: string) => void;
+  onMarkAllAsRead?: () => void;
+  onClearAll?: () => void;
 }
 
-export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif-01',
-      title: 'Invoice Past Due (15 Days)',
-      message: 'INV-2026-0842 for Apex Logistics ($22,862.40) requires payment follow-up.',
-      time: '10m ago',
-      read: false,
-      type: 'alert',
-    },
-    {
-      id: 'notif-02',
-      title: 'Subscription Confirmed',
-      message: 'Subscription SUB-2026-0102 for Lumina Creative Studio was confirmed.',
-      time: '1h ago',
-      read: false,
-      type: 'success',
-    },
-    {
-      id: 'notif-03',
-      title: 'High Renewal Risk Detected',
-      message: 'AI assistant flagged Apex Logistics contract renewal due to unpaid invoices.',
-      time: '3h ago',
-      read: false,
-      type: 'warning',
-    },
-    {
-      id: 'notif-04',
-      title: 'Billing Cycle Ready',
-      message: 'November 1st automated recurring invoice run is scheduled and ready.',
-      time: '5h ago',
-      read: true,
-      type: 'info',
-    },
-  ]);
+export function NotificationPanel({
+  isOpen,
+  onClose,
+  notifications: externalNotifications,
+  onMarkAsRead,
+  onMarkAllAsRead,
+  onClearAll,
+}: NotificationPanelProps) {
+  const [internalNotifications, setInternalNotifications] =
+    useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+
+  const notifications = externalNotifications ?? internalNotifications;
 
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (onMarkAllAsRead) {
+      onMarkAllAsRead();
+      return;
+    }
+    setInternalNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   const markAsRead = (id: string) => {
-    setNotifications((prev) =>
+    if (onMarkAsRead) {
+      onMarkAsRead(id);
+      return;
+    }
+    setInternalNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   };
 
   const clearAll = () => {
-    setNotifications([]);
+    if (onClearAll) {
+      onClearAll();
+      return;
+    }
+    setInternalNotifications([]);
   };
 
   const getIcon = (type: NotificationItem['type']) => {
@@ -142,11 +170,10 @@ export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
               <div
                 key={notif.id}
                 onClick={() => markAsRead(notif.id)}
-                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                  notif.read
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${notif.read
                     ? 'bg-white border-blush/60 opacity-70'
                     : 'bg-blush-soft/50 border-crimson/20 shadow-xs'
-                }`}
+                  }`}
               >
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 shrink-0">{getIcon(notif.type)}</div>

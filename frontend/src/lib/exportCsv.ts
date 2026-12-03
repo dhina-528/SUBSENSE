@@ -5,6 +5,13 @@ export function exportRevenueReportCsv(data: {
   invoices: Invoice[];
   payments: Payment[];
 }) {
+  if (typeof window === 'undefined') return;
+
+  const escapeCsvCell = (value: string | number) => {
+    const str = String(value);
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
   const headers = [
     'Record Type',
     'Identifier',
@@ -22,8 +29,8 @@ export function exportRevenueReportCsv(data: {
     rows.push([
       'Invoice',
       inv.invoiceNumber,
-      `"${inv.customerName}"`,
-      `"Subscription Cycle"`,
+      escapeCsvCell(inv.customerName),
+      escapeCsvCell('Subscription Cycle'),
       inv.status,
       inv.issueDate,
       inv.totalAmount.toFixed(2),
@@ -35,8 +42,8 @@ export function exportRevenueReportCsv(data: {
     rows.push([
       'Subscription',
       sub.subscriptionNumber,
-      `"${sub.customerName}"`,
-      `"${sub.planName}"`,
+      escapeCsvCell(sub.customerName),
+      escapeCsvCell(sub.planName),
       sub.status,
       sub.startDate,
       sub.grandTotal.toFixed(2),
@@ -48,8 +55,8 @@ export function exportRevenueReportCsv(data: {
     rows.push([
       'Payment Settlement',
       pay.paymentNumber,
-      `"${pay.customerName}"`,
-      pay.paymentMethod,
+      escapeCsvCell(pay.customerName),
+      escapeCsvCell(pay.paymentMethod),
       pay.status,
       pay.paymentDate,
       pay.amount.toFixed(2),

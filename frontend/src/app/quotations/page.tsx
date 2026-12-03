@@ -9,6 +9,8 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { FileText, Plus, CheckCircle, Repeat } from 'lucide-react';
 
 export default function QuotationsPage() {
+  const featuredTemplate = mockQuotationTemplates[0];
+
   return (
     <DashboardShell>
       <div className="space-y-6 animate-in fade-in duration-200">
@@ -35,29 +37,31 @@ export default function QuotationsPage() {
         </div>
 
         {/* Templates Banner */}
-        <div className="p-4 rounded-xl bg-ivory border border-blush flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-burgundy/10 text-burgundy">
-              <FileText className="w-5 h-5" />
+        {featuredTemplate && (
+          <div className="p-4 rounded-xl bg-ivory border border-blush flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-burgundy/10 text-burgundy">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-espresso">
+                  Quotation Template: {featuredTemplate.name}
+                </p>
+                <p className="text-[11px] text-stone-grey">
+                  Preconfigured with ERP core, Odoo connector, and 30-day validity window.
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-bold text-espresso">
-                Quotation Template: {mockQuotationTemplates[0].name}
-              </p>
-              <p className="text-[11px] text-stone-grey">
-                Preconfigured with ERP core, Odoo connector, and 30-day validity window.
-              </p>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => alert('Template loaded into quote builder!')}
+              className="text-xs shrink-0"
+            >
+              Use Template
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => alert('Template loaded into quote builder!')}
-            className="text-xs shrink-0"
-          >
-            Use Template
-          </Button>
-        </div>
+        )}
 
         {/* Quotations Table */}
         <div className="editorial-card rounded-xl p-5">

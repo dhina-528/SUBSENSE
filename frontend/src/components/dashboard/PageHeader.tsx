@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Download, ChevronDown, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,13 +28,14 @@ export function PageHeader({
   const { currentUser } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Dynamic greeting
-  const getGreeting = () => {
+  const [greeting, setGreeting] = useState('Welcome back');
+
+  useEffect(() => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  };
+    if (hour < 12) setGreeting('Good morning');
+    else if (hour < 17) setGreeting('Good afternoon');
+    else setGreeting('Good evening');
+  }, []);
 
   const periodLabels: Record<DatePeriod, string> = {
     '30d': 'Last 30 Days',
@@ -54,7 +55,7 @@ export function PageHeader({
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-blush">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-crimson mb-1">
-          {getGreeting()}, {currentUser.name.split(' ')[0]}
+          {greeting}, {currentUser.name.split(' ')[0]}
         </p>
         <h1 className="text-2xl md:text-3xl font-extrabold text-espresso tracking-tight">
           {title}

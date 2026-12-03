@@ -124,6 +124,13 @@ export default function CustomersPage() {
                     </td>
                   </tr>
                 ))}
+                {filteredCustomers.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-xs text-stone-grey">
+                      No customers matched your search query.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
