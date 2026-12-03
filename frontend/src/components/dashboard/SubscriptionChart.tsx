@@ -12,6 +12,7 @@ import {
   Legend,
 } from 'recharts';
 import { DatePeriod } from './PageHeader';
+import { mockSubscriptionGrowth } from '@/data';
 
 interface SubscriptionChartProps {
   period: DatePeriod;
@@ -24,41 +25,12 @@ export function SubscriptionChart({ period }: SubscriptionChartProps) {
     setIsMounted(true);
   }, []);
 
-  const dataByPeriod: Record<
-    DatePeriod,
-    { month: string; active: number; newSubs: number; churned: number }[]
-  > = {
-    '30d': [
-      { month: 'Week 1', active: 132, newSubs: 6, churned: 1 },
-      { month: 'Week 2', active: 136, newSubs: 5, churned: 1 },
-      { month: 'Week 3', active: 139, newSubs: 4, churned: 1 },
-      { month: 'Week 4', active: 142, newSubs: 5, churned: 2 },
-    ],
-    quarter: [
-      { month: 'Aug', active: 125, newSubs: 14, churned: 3 },
-      { month: 'Sep', active: 134, newSubs: 16, churned: 4 },
-      { month: 'Oct', active: 142, newSubs: 12, churned: 2 },
-    ],
-    year: [
-      { month: 'Jan', active: 92, newSubs: 10, churned: 2 },
-      { month: 'Feb', active: 98, newSubs: 8, churned: 2 },
-      { month: 'Mar', active: 105, newSubs: 11, churned: 3 },
-      { month: 'Apr', active: 110, newSubs: 9, churned: 1 },
-      { month: 'May', active: 116, newSubs: 12, churned: 4 },
-      { month: 'Jun', active: 120, newSubs: 8, churned: 2 },
-      { month: 'Jul', active: 124, newSubs: 9, churned: 3 },
-      { month: 'Aug', active: 128, newSubs: 11, churned: 2 },
-      { month: 'Sep', active: 135, newSubs: 12, churned: 3 },
-      { month: 'Oct', active: 142, newSubs: 14, churned: 2 },
-    ],
-    all: [
-      { month: '2024', active: 65, newSubs: 45, churned: 12 },
-      { month: '2025', active: 95, newSubs: 58, churned: 15 },
-      { month: '2026', active: 142, newSubs: 64, churned: 11 },
-    ],
-  };
-
-  const chartData = dataByPeriod[period] || dataByPeriod.year;
+  const chartData = mockSubscriptionGrowth[period] ?? mockSubscriptionGrowth.year ?? [];
+  const firstActive = chartData[0]?.active ?? 0;
+  const lastActive = chartData[chartData.length - 1]?.active ?? 0;
+  const netGrowthPercent =
+    firstActive > 0 ? (((lastActive - firstActive) / firstActive) * 100).toFixed(1) : '0.0';
+  const netGrowthPositive = lastActive >= firstActive;
 
   interface CustomTooltipProps {
     active?: boolean;
@@ -108,13 +80,18 @@ export function SubscriptionChart({ period }: SubscriptionChartProps) {
             Active portfolio progression vs. new activations and churn
           </p>
         </div>
-        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-          +12.5% Net Growth
+        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">
+          {netGrowthPositive ? '+' : ''}
+          {netGrowthPercent}% Net Growth
         </span>
       </div>
 
       <div className="w-full h-72">
-        {isMounted ? (
+        {chartData.length === 0 ? (
+          <div className="w-full h-full rounded-lg bg-ivory/60 border border-blush flex items-center justify-center text-xs text-stone-grey">
+            No subscription growth data available for this period.
+          </div>
+        ) : isMounted ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}

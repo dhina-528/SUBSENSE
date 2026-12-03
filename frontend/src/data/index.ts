@@ -9,3 +9,4 @@ export * from './mockInvoices';
 export * from './mockPayments';
 export * from './mockQuotations';
 export * from './mockIntelligence';
+export * from './mockDashboard';

@@ -13,118 +13,74 @@ import { MetricCard } from '@/components/dashboard/MetricCard';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';
 import { SubscriptionChart } from '@/components/dashboard/SubscriptionChart';
 import { RevenueBreakdown } from '@/components/dashboard/RevenueBreakdown';
-import { RecentTransactions } from '@/components/dashboard/RecentTransactions';
+import {
+  RecentTransactions,
+  TransactionStatusFilter,
+} from '@/components/dashboard/RecentTransactions';
 import { UpcomingRenewals } from '@/components/dashboard/UpcomingRenewals';
 import { RenewalRiskOverview } from '@/components/dashboard/RenewalRiskOverview';
 import { SubscriptionHealthSummary } from '@/components/dashboard/SubscriptionHealthSummary';
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { exportRevenueReportCsv } from '@/lib/exportCsv';
-import { mockSubscriptions, mockInvoices, mockPayments } from '@/data';
+import {
+  mockDashboardKpis,
+  mockSubscriptions,
+  mockInvoices,
+  mockPayments,
+} from '@/data';
 
 export default function DashboardPage() {
   const [period, setPeriod] = useState<DatePeriod>('year');
+  const [transactionFilter, setTransactionFilter] =
+    useState<TransactionStatusFilter>('ALL');
   const [isExporting, setIsExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
   const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (exportTimerRef.current) {
         clearTimeout(exportTimerRef.current);
       }
+      if (statusClearTimerRef.current) {
+        clearTimeout(statusClearTimerRef.current);
+      }
     };
   }, []);
 
-  // Period-adjusted KPI metrics
-  const kpiData: Record<
-    DatePeriod,
-    {
-      revenue: string;
-      revenueChange: string;
-      revenueComparison: string;
-      activeSubs: string;
-      subsChange: string;
-      subsComparison: string;
-      outstanding: string;
-      outstandingChange: string;
-      outstandingComparison: string;
-      overdue: string;
-      overdueBadge: string;
-      overdueComparison: string;
-    }
-  > = {
-    '30d': {
-      revenue: '$22,862.40',
-      revenueChange: '+8.2%',
-      revenueComparison: '+$1,740 vs last 30d',
-      activeSubs: '142 Accounts',
-      subsChange: '+3.5%',
-      subsComparison: '+5 net activations',
-      outstanding: '$22,862.40',
-      outstandingChange: '1 Invoice',
-      outstandingComparison: 'Due within 15 days',
-      overdue: '$6,495.00',
-      overdueBadge: 'Critical',
-      overdueComparison: '1 invoice > 15 days',
-    },
-    quarter: {
-      revenue: '$45,840.00',
-      revenueChange: '+14.6%',
-      revenueComparison: '+$5,820 vs last quarter',
-      activeSubs: '142 Accounts',
-      subsChange: '+9.2%',
-      subsComparison: '+12 net activations',
-      outstanding: '$22,862.40',
-      outstandingChange: '-2.1%',
-      outstandingComparison: 'Receivables stable',
-      overdue: '$6,495.00',
-      overdueBadge: 'Action Req',
-      overdueComparison: '2 accounts overdue',
-    },
-    year: {
-      revenue: '$58,372.40',
-      revenueChange: '+18.4%',
-      revenueComparison: '+$9,082 vs prior period',
-      activeSubs: '142 Accounts',
-      subsChange: '+12.5%',
-      subsComparison: '+16 net new accounts',
-      outstanding: '$22,862.40',
-      outstandingChange: '4 Invoices',
-      outstandingComparison: 'Active billing run',
-      overdue: '$6,495.00',
-      overdueBadge: 'Follow-up',
-      overdueComparison: '2 invoices overdue',
-    },
-    all: {
-      revenue: '$148,290.00',
-      revenueChange: '+32.1%',
-      revenueComparison: 'All-time platform growth',
-      activeSubs: '142 Accounts',
-      subsChange: '+42.0%',
-      subsComparison: 'Portfolio baseline',
-      outstanding: '$22,862.40',
-      outstandingChange: 'Current',
-      outstandingComparison: 'Receivables under review',
-      overdue: '$6,495.00',
-      overdueBadge: 'Review',
-      overdueComparison: 'Historical overdue total',
-    },
-  };
+  const currentKpi = mockDashboardKpis[period] ?? mockDashboardKpis.year;
 
-  const currentKpi = kpiData[period];
+  const focusTransactionsWithFilter = (filter: TransactionStatusFilter) => {
+    setTransactionFilter(filter);
+    if (typeof document !== 'undefined') {
+      const target = document.getElementById('recent-transactions');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const handleExportReport = () => {
     setIsExporting(true);
+    setExportStatus(null);
     if (exportTimerRef.current) {
       clearTimeout(exportTimerRef.current);
     }
+    if (statusClearTimerRef.current) {
+      clearTimeout(statusClearTimerRef.current);
+    }
     exportTimerRef.current = setTimeout(() => {
-      exportRevenueReportCsv({
+      const count = exportRevenueReportCsv({
         subscriptions: mockSubscriptions,
         invoices: mockInvoices,
         payments: mockPayments,
+        period,
       });
       setIsExporting(false);
-    }, 600);
+      setExportStatus(`Exported ${count} rows (${period})`);
+      statusClearTimerRef.current = setTimeout(() => {
+        setExportStatus(null);
+      }, 4000);
+    }, 350);
   };
 
   return (
@@ -138,6 +94,7 @@ export default function DashboardPage() {
           onPeriodChange={setPeriod}
           onExportReport={handleExportReport}
           isExporting={isExporting}
+          exportStatus={exportStatus}
         />
 
         {/* 4 Core KPI Cards */}
@@ -150,6 +107,7 @@ export default function DashboardPage() {
             comparisonText={currentKpi.revenueComparison}
             icon={DollarSign}
             accentColor="crimson"
+            onClick={() => focusTransactionsWithFilter('PAID')}
           />
           <MetricCard
             title="Active Subscriptions"
@@ -159,6 +117,7 @@ export default function DashboardPage() {
             comparisonText={currentKpi.subsComparison}
             icon={Repeat}
             accentColor="burgundy"
+            onClick={() => focusTransactionsWithFilter('ALL')}
           />
           <MetricCard
             title="Outstanding Amount"
@@ -168,6 +127,7 @@ export default function DashboardPage() {
             comparisonText={currentKpi.outstandingComparison}
             icon={Clock}
             accentColor="espresso"
+            onClick={() => focusTransactionsWithFilter('CONFIRMED')}
           />
           <MetricCard
             title="Overdue Invoices"
@@ -177,6 +137,7 @@ export default function DashboardPage() {
             comparisonText={currentKpi.overdueComparison}
             icon={AlertTriangle}
             accentColor="stone"
+            onClick={() => focusTransactionsWithFilter('DRAFT')}
           />
         </div>
 
@@ -188,12 +149,15 @@ export default function DashboardPage() {
 
         {/* Secondary Row: Revenue Breakdown & Upcoming Renewals */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <RevenueBreakdown />
+          <RevenueBreakdown period={period} />
           <UpcomingRenewals />
         </div>
 
         {/* Transactions Ledger Row */}
-        <RecentTransactions />
+        <RecentTransactions
+          statusFilter={transactionFilter}
+          onStatusFilterChange={setTransactionFilter}
+        />
 
         {/* Intelligence & Health Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

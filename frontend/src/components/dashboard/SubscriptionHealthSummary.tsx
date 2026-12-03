@@ -7,6 +7,14 @@ import { formatCurrency } from '@/lib/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export function SubscriptionHealthSummary() {
+  const averageHealth =
+    mockHealthMetrics.length > 0
+      ? Math.round(
+          mockHealthMetrics.reduce((sum, item) => sum + item.healthScore, 0) /
+            mockHealthMetrics.length
+        )
+      : 0;
+
   const getTrendIcon = (trend: string) => {
     switch (trend) {
       case 'INCREASING':
@@ -20,7 +28,7 @@ export function SubscriptionHealthSummary() {
 
   return (
     <div className="editorial-card rounded-xl p-5">
-      <div className="flex items-center justify-between pb-3 border-b border-blush/60 mb-4">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-blush/60 mb-4">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-burgundy/10 text-burgundy">
             <Activity className="w-4 h-4" />
@@ -34,12 +42,17 @@ export function SubscriptionHealthSummary() {
             </p>
           </div>
         </div>
-        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-          88% Avg Health
+        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+          {averageHealth}% Avg Health
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      {mockHealthMetrics.length === 0 ? (
+        <div className="py-10 text-center text-xs text-stone-grey">
+          No subscription health telemetry available.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {mockHealthMetrics.map((item) => (
           <div
             key={item.id}
@@ -86,7 +99,8 @@ export function SubscriptionHealthSummary() {
             </div>
           </div>
         ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ interface PageHeaderProps {
   onPeriodChange: (period: DatePeriod) => void;
   onExportReport: () => void;
   isExporting?: boolean;
+  exportStatus?: string | null;
 }
 
 export function PageHeader({
@@ -24,6 +25,7 @@ export function PageHeader({
   onPeriodChange,
   onExportReport,
   isExporting = false,
+  exportStatus = null,
 }: PageHeaderProps) {
   const { currentUser } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -36,6 +38,17 @@ export function PageHeader({
     else if (hour < 17) setGreeting('Good afternoon');
     else setGreeting('Good evening');
   }, []);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [dropdownOpen]);
 
   const periodLabels: Record<DatePeriod, string> = {
     '30d': 'Last 30 Days',
@@ -69,7 +82,10 @@ export function PageHeader({
         {/* Date Filter Dropdown */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => setDropdownOpen(!dropdownOpen)}
+            aria-expanded={dropdownOpen}
+            aria-haspopup="listbox"
             className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-espresso hover:border-espresso/40 shadow-xs transition-all cursor-pointer"
             style={{
               background: '#EDE6DF',
@@ -150,6 +166,12 @@ export function PageHeader({
           <Download className="w-4 h-4" />
           <span>Export Report</span>
         </Button>
+
+        {exportStatus && (
+          <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+            {exportStatus}
+          </span>
+        )}
       </div>
     </div>
   );

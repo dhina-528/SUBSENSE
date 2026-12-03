@@ -1,16 +1,44 @@
 import { Subscription, Invoice, Payment } from '@/types';
 
+const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
+
+export function escapeCsvCell(value: string | number): string {
+  const raw = String(value);
+  const safe = FORMULA_PREFIX_REGEX.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function triggerFileDownload(content: string, filename: string, mimeType: string) {
+  if (typeof window === 'undefined') return;
+
+  const link = document.createElement('a');
+  let objectUrl: string | null = null;
+
+  if (typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    const blob = new Blob([content], { type: mimeType });
+    objectUrl = URL.createObjectURL(blob);
+    link.setAttribute('href', objectUrl);
+  } else {
+    link.setAttribute('href', `data:${mimeType};charset=utf-8,${encodeURIComponent(content)}`);
+  }
+
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  if (objectUrl) {
+    setTimeout(() => URL.revokeObjectURL(objectUrl!), 1000);
+  }
+}
+
 export function exportRevenueReportCsv(data: {
   subscriptions: Subscription[];
   invoices: Invoice[];
   payments: Payment[];
-}) {
-  if (typeof window === 'undefined') return;
-
-  const escapeCsvCell = (value: string | number) => {
-    const str = String(value);
-    return `"${str.replace(/"/g, '""')}"`;
-  };
+  period?: string;
+}): number {
+  if (typeof window === 'undefined') return 0;
 
   const headers = [
     'Record Type',
@@ -22,59 +50,95 @@ export function exportRevenueReportCsv(data: {
     'Amount (USD)',
   ];
 
-  const rows: (string | number)[][] = [];
+  const rows: string[][] = [];
 
   // Invoices
   data.invoices.forEach((inv) => {
     rows.push([
-      'Invoice',
-      inv.invoiceNumber,
+      escapeCsvCell('Invoice'),
+      escapeCsvCell(inv.invoiceNumber),
       escapeCsvCell(inv.customerName),
       escapeCsvCell('Subscription Cycle'),
-      inv.status,
-      inv.issueDate,
-      inv.totalAmount.toFixed(2),
+      escapeCsvCell(inv.status),
+      escapeCsvCell(inv.issueDate),
+      escapeCsvCell(inv.totalAmount.toFixed(2)),
     ]);
   });
 
   // Subscriptions
   data.subscriptions.forEach((sub) => {
     rows.push([
-      'Subscription',
-      sub.subscriptionNumber,
+      escapeCsvCell('Subscription'),
+      escapeCsvCell(sub.subscriptionNumber),
       escapeCsvCell(sub.customerName),
       escapeCsvCell(sub.planName),
-      sub.status,
-      sub.startDate,
-      sub.grandTotal.toFixed(2),
+      escapeCsvCell(sub.status),
+      escapeCsvCell(sub.startDate),
+      escapeCsvCell(sub.grandTotal.toFixed(2)),
     ]);
   });
 
   // Payments
   data.payments.forEach((pay) => {
     rows.push([
-      'Payment Settlement',
-      pay.paymentNumber,
+      escapeCsvCell('Payment Settlement'),
+      escapeCsvCell(pay.paymentNumber),
       escapeCsvCell(pay.customerName),
       escapeCsvCell(pay.paymentMethod),
-      pay.status,
-      pay.paymentDate,
-      pay.amount.toFixed(2),
+      escapeCsvCell(pay.status),
+      escapeCsvCell(pay.paymentDate),
+      escapeCsvCell(pay.amount.toFixed(2)),
     ]);
   });
 
-  const csvContent =
-    'data:text/csv;charset=utf-8,' +
-    [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+  const csvContent = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.join(',')),
+  ].join('\n');
 
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute(
-    'download',
-    `subsense-executive-revenue-report-${new Date().toISOString().slice(0, 10)}.csv`
+  const periodSuffix = data.period ? `-${data.period}` : '';
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  triggerFileDownload(
+    csvContent,
+    `subsense-executive-revenue-report${periodSuffix}-${dateStamp}.csv`,
+    'text/csv;charset=utf-8;'
   );
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+
+  return rows.length;
+}
+
+export function exportInvoiceReceiptCsv(invoice: Invoice): void {
+  if (typeof window === 'undefined') return;
+
+  const headers = ['Invoice #', 'Customer', 'Item', 'Qty', 'Unit Price', 'Tax (%)', 'Line Total'];
+  const rows = invoice.lines.map((line) => [
+    escapeCsvCell(invoice.invoiceNumber),
+    escapeCsvCell(invoice.customerName),
+    escapeCsvCell(line.productName),
+    escapeCsvCell(line.quantity),
+    escapeCsvCell(line.unitPrice.toFixed(2)),
+    escapeCsvCell(line.taxRatePercent.toFixed(2)),
+    escapeCsvCell(line.lineTotal.toFixed(2)),
+  ]);
+
+  rows.push([
+    escapeCsvCell(invoice.invoiceNumber),
+    escapeCsvCell(invoice.customerName),
+    escapeCsvCell('SUMMARY TOTAL'),
+    escapeCsvCell(''),
+    escapeCsvCell(invoice.subtotal.toFixed(2)),
+    escapeCsvCell(invoice.taxTotal.toFixed(2)),
+    escapeCsvCell(invoice.totalAmount.toFixed(2)),
+  ]);
+
+  const csvContent = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.join(',')),
+  ].join('\n');
+
+  triggerFileDownload(
+    csvContent,
+    `subsense-invoice-${invoice.invoiceNumber.toLowerCase()}.csv`,
+    'text/csv;charset=utf-8;'
+  );
 }

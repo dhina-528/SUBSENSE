@@ -1,17 +1,58 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Eye, X, Receipt, Download } from 'lucide-react';
 import { mockInvoices } from '@/data';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { exportInvoiceReceiptCsv } from '@/lib/exportCsv';
 import { Invoice } from '@/types';
 
-export function RecentTransactions() {
+export type TransactionStatusFilter = 'ALL' | 'PAID' | 'CONFIRMED' | 'DRAFT';
+
+interface RecentTransactionsProps {
+  statusFilter?: TransactionStatusFilter;
+  onStatusFilterChange?: (filter: TransactionStatusFilter) => void;
+}
+
+export function RecentTransactions({
+  statusFilter: controlledStatusFilter,
+  onStatusFilterChange,
+}: RecentTransactionsProps = {}) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'CONFIRMED' | 'DRAFT'>('ALL');
+  const [internalStatusFilter, setInternalStatusFilter] =
+    useState<TransactionStatusFilter>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [downloadedInvoiceNumber, setDownloadedInvoiceNumber] = useState<string | null>(null);
+
+  const statusFilter = controlledStatusFilter ?? internalStatusFilter;
+  const setStatusFilter = (next: TransactionStatusFilter) => {
+    if (onStatusFilterChange) {
+      onStatusFilterChange(next);
+    } else {
+      setInternalStatusFilter(next);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedInvoice) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedInvoice(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedInvoice]);
+
+  const getTaxSummaryLabel = (invoice: Invoice) => {
+    const rates = Array.from(new Set(invoice.lines.map((l) => l.taxRatePercent)));
+    if (rates.length === 1) {
+      return `Tax (${rates[0]}%):`;
+    }
+    return 'Tax Total:';
+  };
 
   // Filter invoices based on search & status
   const filteredInvoices = mockInvoices.filter((inv) => {
@@ -27,7 +68,7 @@ export function RecentTransactions() {
   });
 
   return (
-    <div className="editorial-card rounded-xl p-5">
+    <div id="recent-transactions" className="editorial-card rounded-xl p-5 scroll-mt-20">
       {/* Header and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-blush/60 mb-4">
         <div>
@@ -40,8 +81,8 @@ export function RecentTransactions() {
         </div>
 
         {/* Search & Status Filters */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative w-48">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="relative w-full sm:w-48">
             <Search className="w-3.5 h-3.5 text-stone-grey absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -127,11 +168,35 @@ export function RecentTransactions() {
         </table>
       </div>
 
+      {downloadedInvoiceNumber && (
+        <div className="mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 flex items-center justify-between gap-2">
+          <span>Exported CSV receipt for {downloadedInvoiceNumber}.</span>
+          <button
+            type="button"
+            onClick={() => setDownloadedInvoiceNumber(null)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer text-[10px] underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Modal: Invoice Inspector */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-blush shadow-2xl p-6 relative">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Invoice ${selectedInvoice.invoiceNumber}`}
+          onClick={() => setSelectedInvoice(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-blush shadow-2xl p-6 relative"
+          >
             <button
+              type="button"
+              aria-label="Close invoice details"
               onClick={() => setSelectedInvoice(null)}
               className="absolute right-4 top-4 p-1.5 rounded-lg text-stone-grey hover:text-espresso hover:bg-ivory transition-colors cursor-pointer"
             >
@@ -154,7 +219,7 @@ export function RecentTransactions() {
             </div>
 
             {/* Customer & Status */}
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-ivory/60 border border-blush text-xs mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-ivory/60 border border-blush text-xs mb-4">
               <div>
                 <p className="text-[10px] uppercase font-bold text-stone-grey">Customer</p>
                 <p className="font-semibold text-espresso">{selectedInvoice.customerName}</p>
@@ -201,7 +266,7 @@ export function RecentTransactions() {
                 <span>{formatCurrency(selectedInvoice.subtotal)}</span>
               </div>
               <div className="flex justify-between text-stone-grey">
-                <span>Tax (8.25%):</span>
+                <span>{getTaxSummaryLabel(selectedInvoice)}</span>
                 <span>{formatCurrency(selectedInvoice.taxTotal)}</span>
               </div>
               <div className="flex justify-between font-bold text-espresso text-sm pt-1.5 border-t border-blush">
@@ -223,12 +288,13 @@ export function RecentTransactions() {
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  alert(`Invoice ${selectedInvoice.invoiceNumber} PDF receipt downloaded!`);
+                  exportInvoiceReceiptCsv(selectedInvoice);
+                  setDownloadedInvoiceNumber(selectedInvoice.invoiceNumber);
                   setSelectedInvoice(null);
                 }}
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download PDF</span>
+                <span>Download CSV</span>
               </Button>
             </div>
           </div>
