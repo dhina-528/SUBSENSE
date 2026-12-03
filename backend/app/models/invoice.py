@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 from app.db.database import Base, GUID
@@ -38,6 +39,12 @@ class Invoice(Base):
     customer = relationship("Customer", back_populates="invoices")
     lines = relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan")
     payments = relationship("Payment", back_populates="invoice", cascade="all, delete-orphan")
+
+    @property
+    def outstanding_amount(self) -> Decimal:
+        total = self.total_amount or Decimal("0.00")
+        paid = self.paid_amount or Decimal("0.00")
+        return max(Decimal("0.00"), total - paid)
 
 
 class InvoiceLine(Base):

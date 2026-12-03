@@ -1,14 +1,26 @@
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import get_password_hash
-from app.db.database import Base, SessionLocal, engine
+from app.db.database import Base, SessionLocal, engine, get_db
 from app.routers.auth import router as auth_router
+from app.routers.customers import router as customers_router
+from app.routers.dashboard import router as dashboard_router
+from app.routers.intelligence import router as intelligence_router
+from app.routers.invoices import router as invoices_router
+from app.routers.notifications import router as notifications_router
+from app.routers.payments import router as payments_router
+from app.routers.plans import router as plans_router
+from app.routers.products import router as products_router
+from app.routers.quotations import router as quotations_router
 from app.routers.renewals import router as renewals_router
+from app.routers.subscriptions import router as subscriptions_router
+from app.routers.taxes_discounts import discounts_router, taxes_router
 
 # Ensure all SQLAlchemy models are registered
 from app.db import base  # noqa: F401
@@ -37,9 +49,9 @@ def init_db():
             )
             db.add(admin_user)
             db.commit()
-            logger.info(f"Default admin user created: {admin_email}")
-    except Exception as e:
-        logger.error(f"Error seeding database: {e}")
+            logger.info("Default admin user created: %s", admin_email)
+    except Exception as exc:
+        logger.error("Error seeding default admin: %s", exc)
         db.rollback()
     finally:
         db.close()
@@ -47,23 +59,20 @@ def init_db():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize tables and seed
     init_db()
     yield
-    # Shutdown
     logger.info("SUBSENSE API shutdown complete.")
 
 
 app = FastAPI(
     title="SUBSENSE API",
-    description="FastAPI backend for the SUBSENSE subscription management platform.",
+    description="FastAPI backend for the SUBSENSE B2B subscription management and revenue intelligence platform.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
 )
 
-# Configure CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -74,7 +83,19 @@ app.add_middleware(
 
 # Mount API Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(customers_router, prefix=settings.API_V1_STR)
+app.include_router(products_router, prefix=settings.API_V1_STR)
+app.include_router(plans_router, prefix=settings.API_V1_STR)
+app.include_router(taxes_router, prefix=settings.API_V1_STR)
+app.include_router(discounts_router, prefix=settings.API_V1_STR)
+app.include_router(quotations_router, prefix=settings.API_V1_STR)
+app.include_router(subscriptions_router, prefix=settings.API_V1_STR)
+app.include_router(invoices_router, prefix=settings.API_V1_STR)
+app.include_router(payments_router, prefix=settings.API_V1_STR)
 app.include_router(renewals_router, prefix=settings.API_V1_STR)
+app.include_router(dashboard_router, prefix=settings.API_V1_STR)
+app.include_router(intelligence_router, prefix=settings.API_V1_STR)
+app.include_router(notifications_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/", tags=["Health"])
@@ -89,7 +110,14 @@ def root() -> dict:
 
 
 @app.get("/health", tags=["Health"])
-def health_check() -> dict:
+def health_check(db: Session = Depends(get_db)) -> dict:
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connectivity check failed: {exc}",
+        )
     return {
         "status": "healthy",
         "database": "connected",

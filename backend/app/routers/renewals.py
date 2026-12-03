@@ -1,4 +1,5 @@
 from typing import List
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -49,13 +50,13 @@ def generate_subscription_reminders(
     current_user: User = Depends(require_roles("ADMIN", "STAFF")),
     db: Session = Depends(get_db),
 ):
-    return generate_renewal_reminders_for_subscription(db, subscription_id)
+    return generate_renewal_reminders_for_subscription(db, subscription_id, actor=current_user)
 
 
 @router.post("/{subscription_id}/reminders/{reminder_id}/send", response_model=RenewalReminderResponse)
 def send_reminder(
-    subscription_id: str,
-    reminder_id: str,
+    subscription_id: uuid.UUID,
+    reminder_id: uuid.UUID,
     current_user: User = Depends(require_roles("ADMIN", "STAFF")),
     db: Session = Depends(get_db),
 ):
@@ -65,12 +66,12 @@ def send_reminder(
     ).first()
     if not reminder:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Renewal reminder not found")
-    return mark_reminder_as_sent(db, str(reminder.id))
+    return mark_reminder_as_sent(db, reminder.id, actor=current_user)
 
 
 @router.get("/{subscription_id}/history", response_model=List[RenewalHistoryResponse])
 def list_renewal_history(
-    subscription_id: str,
+    subscription_id: uuid.UUID,
     current_user: User = Depends(require_roles("ADMIN", "STAFF")),
     db: Session = Depends(get_db),
 ):
@@ -95,4 +96,5 @@ def renew_subscription_endpoint(
         new_expiry_date=payload.new_expiry_date,
         renewal_amount=payload.renewal_amount,
         notes=payload.notes,
+        actor=current_user,
     )

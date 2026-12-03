@@ -38,6 +38,7 @@ class Subscription(Base):
     invoices = relationship("Invoice", back_populates="subscription")
     renewal_reminders = relationship("SubscriptionRenewalReminder", back_populates="subscription", cascade="all, delete-orphan")
     renewal_history = relationship("SubscriptionRenewalHistory", back_populates="subscription", cascade="all, delete-orphan")
+    history = relationship("SubscriptionHistory", back_populates="subscription", cascade="all, delete-orphan")
 
 
 class SubscriptionLine(Base):

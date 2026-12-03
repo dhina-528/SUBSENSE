@@ -1,22 +1,31 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.core.dependencies import get_current_user
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.dependencies import get_current_user, require_roles
+from app.core.security import (
+    create_access_token,
+    create_password_reset_token,
+    create_refresh_token,
+    decode_password_reset_token,
+    decode_refresh_token,
+    get_password_hash,
+    verify_password,
+)
 from app.db.database import get_db
 from app.models.customer import Customer
 from app.models.user import User
-from app.schemas.common import APIResponse
 from app.schemas.user import (
     ForgotPasswordRequest,
+    RefreshTokenRequest,
     ResetPasswordRequest,
-    TokenResponse,
+    UserAdminUpdate,
     UserLogin,
     UserRegister,
     UserResponse,
 )
+from app.services.audit_service import log_audit
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -27,31 +36,51 @@ def register(
     db: Session = Depends(get_db),
 ):
     """
-    Register a new user account.
-    Validates email uniqueness and password complexity.
-    Only allows role CUSTOMER by default unless created by ADMIN.
+    Register a new customer user account.
+    Validates email uniqueness and password complexity (>8 chars, upper, lower, special).
+    Public registration always assigns CUSTOMER role; optionally creates a linked Customer profile.
     """
-    existing = db.query(User).filter(User.email == data.email.lower()).first()
+    normalized_email = data.email.lower()
+    existing = db.query(User).filter(User.email == normalized_email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A user with this email address already exists.",
         )
 
-    # Protect STAFF role creation
-    role = "CUSTOMER"
-    if data.role and data.role.upper() == "STAFF":
-        # Staff can only be created by admin, but for public signup it defaults to CUSTOMER
-        role = "CUSTOMER"
-
     user = User(
-        email=data.email.lower(),
+        email=normalized_email,
         password_hash=get_password_hash(data.password),
         name=data.name,
-        role=role,
+        role="CUSTOMER",
         is_active=True,
     )
     db.add(user)
+    db.flush()
+
+    existing_customer = db.query(Customer).filter(Customer.email == normalized_email).first()
+    if existing_customer and existing_customer.user_id is None:
+        existing_customer.user_id = user.id
+    elif not existing_customer and data.company_name:
+        customer = Customer(
+            user_id=user.id,
+            company_name=data.company_name,
+            contact_name=data.name,
+            email=normalized_email,
+            phone=data.phone,
+            billing_address=data.billing_address or "Address pending",
+            is_active=True,
+        )
+        db.add(customer)
+
+    log_audit(
+        db,
+        action="USER_REGISTER",
+        entity_type="user",
+        entity_id=str(user.id),
+        details=f"Registered customer account {normalized_email}",
+        actor=user,
+    )
     db.commit()
     db.refresh(user)
 
@@ -67,34 +96,40 @@ def register(
 @router.post("/register-staff", status_code=status.HTTP_201_CREATED)
 def register_staff(
     data: UserRegister,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """
-    Admin-only endpoint to create new Staff members.
-    Scene requirement: Only the admin can add a new member of staff.
-    """
-    if current_user.role.upper() != "ADMIN":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators can add internal staff members.",
-        )
-
-    existing = db.query(User).filter(User.email == data.email.lower()).first()
+    """Admin-only endpoint to create internal STAFF or ADMIN accounts."""
+    normalized_email = data.email.lower()
+    existing = db.query(User).filter(User.email == normalized_email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A user with this email address already exists.",
         )
 
+    requested_role = (data.role or "STAFF").upper()
+    if requested_role not in {"STAFF", "ADMIN"}:
+        requested_role = "STAFF"
+
     user = User(
-        email=data.email.lower(),
+        email=normalized_email,
         password_hash=get_password_hash(data.password),
         name=data.name,
-        role="STAFF",
+        role=requested_role,
         is_active=True,
     )
     db.add(user)
+    db.flush()
+
+    log_audit(
+        db,
+        action="STAFF_CREATE",
+        entity_type="user",
+        entity_id=str(user.id),
+        details=f"Admin created {requested_role} user {normalized_email}",
+        actor=current_user,
+    )
     db.commit()
     db.refresh(user)
 
@@ -112,10 +147,7 @@ def login(
     data: UserLogin,
     db: Session = Depends(get_db),
 ):
-    """
-    Authenticate user with email and password, issuing a signed JWT access token.
-    Compatible with both standard OAuth2 token response and frontend contracts.
-    """
+    """Authenticate user with email and password, issuing JWT access and refresh tokens."""
     user = db.query(User).filter(User.email == data.email.lower()).first()
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(
@@ -130,26 +162,117 @@ def login(
             detail="User account is inactive. Please contact support.",
         )
 
-    token = create_access_token(
+    access_token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        email=user.email,
+    )
+    refresh_token = create_refresh_token(
+        subject=str(user.id),
+        role=user.role,
+        email=user.email,
+    )
+
+    log_audit(
+        db,
+        action="AUTH_LOGIN",
+        entity_type="user",
+        entity_id=str(user.id),
+        details=f"User {user.email} logged in",
+        actor=user,
+    )
+    db.commit()
+
+    user_resp = UserResponse.model_validate(user)
+    return {
+        "success": True,
+        "message": "Login successful",
+        "access_token": access_token,
+        "token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "user": user_resp,
+        "data": {
+            "token": access_token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "user": user_resp,
+        },
+    }
+
+
+@router.post("/refresh")
+def refresh_access_token(
+    data: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+):
+    """Issue a new access and refresh token pair from a valid refresh token."""
+    payload = decode_refresh_token(data.refresh_token)
+    if not payload or not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        user_id = uuid.UUID(payload["sub"])
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token subject",
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account not found or inactive",
+        )
+
+    access_token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        email=user.email,
+    )
+    new_refresh_token = create_refresh_token(
         subject=str(user.id),
         role=user.role,
         email=user.email,
     )
     user_resp = UserResponse.model_validate(user)
-
     return {
         "success": True,
-        "message": "Login successful",
-        "access_token": token,
-        "token": token,
+        "access_token": access_token,
+        "token": access_token,
+        "refresh_token": new_refresh_token,
         "token_type": "bearer",
         "user": user_resp,
         "data": {
-            "token": token,
-            "access_token": token,
+            "token": access_token,
+            "access_token": access_token,
+            "refresh_token": new_refresh_token,
             "user": user_resp,
         },
     }
+
+
+@router.post("/logout")
+def logout(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record user logout event (client clears stored tokens)."""
+    log_audit(
+        db,
+        action="AUTH_LOGOUT",
+        entity_type="user",
+        entity_id=str(current_user.id),
+        details=f"User {current_user.email} logged out",
+        actor=current_user,
+    )
+    db.commit()
+    return {"success": True, "message": "Logged out successfully"}
 
 
 @router.get("/me")
@@ -186,15 +309,42 @@ def forgot_password(
     db: Session = Depends(get_db),
 ):
     """
-    Simulate password reset link dispatch to registered email.
-    Brightloop requirement: If they forget it later, a reset link should arrive at their registered email.
+    Generate a signed, short-lived password reset token.
+    Email delivery is not configured unless an external SMTP provider is enabled;
+    in development/debug mode, the token is returned in `data.dev_reset_token`.
     """
     user = db.query(User).filter(User.email == data.email.lower()).first()
-    # Always return 200 for user privacy
+    dev_reset_token: Optional[str] = None
+
+    if user and user.is_active:
+        token = create_password_reset_token(
+            subject=str(user.id),
+            role=user.role,
+            email=user.email,
+        )
+        log_audit(
+            db,
+            action="PASSWORD_RESET_REQUESTED",
+            entity_type="user",
+            entity_id=str(user.id),
+            details=f"Password reset token issued for {user.email}",
+            actor=user,
+        )
+        db.commit()
+        if settings.DEBUG or settings.ENVIRONMENT.lower() == "development":
+            dev_reset_token = token
+
+    payload: dict = {
+        "email": data.email.lower(),
+        "email_delivery": "disabled_no_smtp",
+    }
+    if dev_reset_token is not None:
+        payload["dev_reset_token"] = dev_reset_token
+
     return {
         "success": True,
-        "message": "If an account with this email exists, a password reset link has been dispatched.",
-        "data": {"email": data.email},
+        "message": "If an active account with this email exists, a password reset token has been generated.",
+        "data": payload,
     }
 
 
@@ -203,18 +353,126 @@ def reset_password(
     data: ResetPasswordRequest,
     db: Session = Depends(get_db),
 ):
-    """Reset user password with valid reset token."""
-    user = db.query(User).filter(User.email == data.email.lower()).first()
+    """Reset user password only after validating the signed reset token and matching email/subject."""
+    payload = decode_password_reset_token(data.token)
+    if not payload or not payload.get("sub") or not payload.get("email"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+
+    if payload["email"].lower() != data.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reset token does not match the provided email address.",
+        )
+
+    try:
+        token_user_id = uuid.UUID(payload["sub"])
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid reset token subject.",
+        )
+
+    user = (
+        db.query(User)
+        .filter(User.id == token_user_id, User.email == data.email.lower())
+        .first()
+    )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found",
+            detail="Account not found.",
         )
 
     user.password_hash = get_password_hash(data.new_password)
+    log_audit(
+        db,
+        action="PASSWORD_RESET",
+        entity_type="user",
+        entity_id=str(user.id),
+        details=f"Password reset completed for {user.email}",
+        actor=user,
+    )
     db.commit()
 
     return {
         "success": True,
         "message": "Password updated successfully. You may now log in with your new password.",
+    }
+
+
+@router.get("/users")
+def list_users(
+    role: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Admin-only endpoint listing all platform users."""
+    query = db.query(User)
+    if role and role.upper() != "ALL":
+        query = query.filter(User.role == role.upper())
+    if search:
+        pattern = f"%{search.strip()}%"
+        query = query.filter((User.name.ilike(pattern)) | (User.email.ilike(pattern)))
+    users = query.order_by(User.created_at.desc()).all()
+    return {
+        "success": True,
+        "data": [UserResponse.model_validate(u) for u in users],
+    }
+
+
+@router.patch("/users/{user_id}")
+def update_user_access(
+    user_id: uuid.UUID,
+    data: UserAdminUpdate,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Admin-only endpoint to update a user's role, active status, or display name."""
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if target.id == current_user.id:
+        if data.is_active is False:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Administrators cannot deactivate their own account.",
+            )
+        if data.role and data.role.upper() != "ADMIN":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Administrators cannot demote their own role.",
+            )
+
+    if data.role is not None:
+        normalized_role = data.role.upper()
+        if normalized_role not in {"ADMIN", "STAFF", "CUSTOMER"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid role. Allowed values: ADMIN, STAFF, CUSTOMER.",
+            )
+        target.role = normalized_role
+    if data.is_active is not None:
+        target.is_active = data.is_active
+    if data.name is not None and data.name.strip():
+        target.name = data.name.strip()
+
+    log_audit(
+        db,
+        action="USER_ACCESS_UPDATE",
+        entity_type="user",
+        entity_id=str(target.id),
+        details=f"Updated user {target.email}: role={target.role}, is_active={target.is_active}",
+        actor=current_user,
+    )
+    db.commit()
+    db.refresh(target)
+
+    return {
+        "success": True,
+        "data": UserResponse.model_validate(target),
     }

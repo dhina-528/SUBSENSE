@@ -1,462 +1,310 @@
 <div align="center">
 
-<img src="frontend/public/logo/subsense-logo.png" alt="SUBSENSE Brand Logo" width="360" />
+<img src="frontend/public/logo/subsense-logo.png" alt="SUBSENSE Brand Logo" width="340" />
 
 # SUBSENSE
 
 ### *Turn Every Subscription Into Intelligent Revenue.*
 
-**An enterprise-grade subscription operations and financial intelligence platform designed to eliminate manual spreadsheet chaos, automate multi-cycle recurring billing, and deliver high-precision revenue insights.**
+**Enterprise Subscription Operations, Recurring Billing & Revenue Intelligence Platform**
 
 <br />
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.5-352C29?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-541415?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-352C29?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-15.5-352C29?style=for-the-badge&logo=next.js&logoColor=F5F1ED)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.1-541415?style=for-the-badge&logo=react&logoColor=F5F1ED)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-352C29?style=for-the-badge&logo=typescript&logoColor=F5F1ED)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-D93645?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![FastAPI Specification](https://img.shields.io/badge/FastAPI-Specs_Ready-541415?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-352C29?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Recharts](https://img.shields.io/badge/Recharts-3.10-541415?style=for-the-badge)](https://recharts.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-352C29?style=for-the-badge&logo=fastapi&logoColor=F5F1ED)](https://fastapi.tiangolo.com/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-541415?style=for-the-badge)](https://www.sqlalchemy.org/)
 
 <br />
 
-[Explore Features](#4-feature-showcase) •
-[System Architecture](#5-visual-system-architecture) •
-[Subscription Lifecycle](#6-subscription-lifecycle) •
-[Technology Stack](#7-technology-stack) •
-[Quick Start](#9-installation-experience) •
-[Project Roadmap](#13-roadmap)
-
----
+[Overview](#-1-executive-overview) •
+[Brand System](#-2-editorial-brand-system) •
+[Capabilities](#-3-platform-capabilities) •
+[Architecture](#-4-system-architecture) •
+[Route Atlas](#-5-application-route-atlas-17-routes) •
+[Quick Start](#-6-quick-start) •
+[Roadmap](#-8-engineering-roadmap)
 
 </div>
 
-<br />
+---
 
-## 1. Executive Summary
-
-| Attribute | Details |
-| :--- | :--- |
-| **Product Name** | **SUBSENSE** |
-| **Primary Tagline** | *Your Subscriptions. Your Revenue. Your Intelligence.* |
-| **Category** | Intelligent Subscription & Recurring Revenue Management Platform |
-| **Target Audience** | B2B SaaS, IT Managed Service Providers (MSPs), Cloud Agencies & SMEs |
-| **Core Engineering Team** | **Team SENTINELS** |
-| **Institution** | **KGiSL Institute of Technology** |
-| **Academic Year** | **2026–2027** |
-
-SUBSENSE addresses the critical financial breakdown that recurring-revenue businesses face when scaling: untracked subscription modifications, missed contract renewal windows, invoice discrepancies, slow payment collections, and blind revenue forecasting. Built with a high-end luxury editorial interface and a deterministic calculation engine, SUBSENSE unifies every subscription lifecycle touchpoint into a single pane of glass.
+> **Built by Team SENTINELS — KGiSL Institute of Technology (AY 2026–2027)**  
+> SUBSENSE eliminates spreadsheet chaos, missed contract renewals, billing discrepancies, and blind revenue forecasting by unifying subscription lifecycles, invoicing, renewals, and predictive risk telemetry into one editorial workspace.
 
 ---
 
-## 2. Visual Identity & Brand System
+## 🎯 1. Executive Overview
 
-SUBSENSE adheres to an editorial minimalism palette curated for financial operations:
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🔴 The Recurring-Revenue Bottleneck
+- Fragmented customer & tier spreadsheets
+- Missed contract renewal & follow-up windows
+- Error-prone manual tax, discount & line totals
+- Disconnected invoice & multi-rail payment tracking
+- Zero forward-looking churn or anomaly visibility
+
+</td>
+<td width="50%" valign="top">
+
+### 🟢 The SUBSENSE Operating Model
+- Unified **17-route** Next.js 15 App Router workspace
+- Deterministic currency, tax & idempotent period keys
+- Interactive **Dashboard** with period-synced KPIs & CSV export
+- Multi-factor **Renewal Risk**, **Health Score** & **Anomalies** UI
+- **FastAPI + SQLAlchemy 2.0** backend with Auth & Renewals API
+
+</td>
+</tr>
+</table>
+
+| Project Attribute | Details |
+| :--- | :--- |
+| **Product** | **SUBSENSE** — *Your Subscriptions. Your Revenue. Your Intelligence.* |
+| **Target Domain** | B2B SaaS, IT Managed Service Providers (MSPs), Cloud Agencies & SMEs |
+| **Engineering Team** | **Team SENTINELS** — KGiSL Institute of Technology (`2026–2027`) |
+| **Specs & Contracts** | [Architecture](docs/architecture.md) · [API Contracts](docs/api-contracts.md) · [Database Schema](docs/database-schema.md) · [RBAC Matrix](docs/user-roles.md) |
+
+---
+
+## 🎨 2. Editorial Brand System
+
+SUBSENSE uses a warm, eye-fatigue-reducing editorial palette defined in [`frontend/src/app/globals.css`](frontend/src/app/globals.css):
 
 <div align="center">
 
-| Swatch | Color Name | Hex Code | Purpose & Application |
+| Swatch | Token | Hex | Role in Interface |
 | :---: | :--- | :---: | :--- |
-| <img src="https://via.placeholder.com/20/352C29/352C29.png" width="18" height="18" /> | **Dark Espresso** | `#352C29` | Primary command sidebar, high-contrast headings, text surfaces |
-| <img src="https://via.placeholder.com/20/9D9695/9D9695.png" width="18" height="18" /> | **Warm Stone Grey** | `#9D9695` | Secondary captions, icon accents, muted metadata, neutral states |
-| <img src="https://via.placeholder.com/20/541415/541415.png" width="18" height="18" /> | **Deep Burgundy** | `#541415` | Administrative highlights, executive badges, focus accents |
-| <img src="https://via.placeholder.com/20/D93645/D93645.png" width="18" height="18" /> | **Crimson Red** | `#D93645` | Primary action triggers, key metric highlights, urgent renewal alerts |
-| <img src="https://via.placeholder.com/20/E8DAD5/E8DAD5.png" width="18" height="18" /> | **Soft Blush** | `#E8DAD5` | Border dividers, subtle card backdrops, secondary panels |
-| <img src="https://via.placeholder.com/20/F5F1ED/F5F1ED.png" width="18" height="18" /> | **Warm Ivory** | `#F5F1ED` | Main workspace canvas, eye-fatigue reducing editorial background |
+| ![Dark Espresso](https://img.shields.io/badge/-%23352C29-352C29?style=flat-square) | **Dark Espresso** | `#352C29` | Primary sidebar (`#27201E`), headings, high-contrast ink |
+| ![Warm Stone Grey](https://img.shields.io/badge/-%239D9695-9D9695?style=flat-square) | **Warm Stone Grey** | `#9D9695` | Captions, metadata labels, neutral axis ticks |
+| ![Deep Burgundy](https://img.shields.io/badge/-%23541415-541415?style=flat-square) | **Deep Burgundy** | `#541415` | Active navigation highlights, executive badges |
+| ![Crimson Red](https://img.shields.io/badge/-%23D93645-D93645?style=flat-square) | **Crimson Red** | `#D93645` | Primary action triggers, MRR curve, high-risk alerts |
+| ![Soft Blush](https://img.shields.io/badge/-%23E8DAD5-E8DAD5?style=flat-square) | **Soft Blush** | `#E8DAD5` | Editorial borders, subtle dividers, chart gridlines |
+| ![Warm Ivory](https://img.shields.io/badge/-%23F5F1ED-F5F1ED?style=flat-square) | **Warm Ivory** | `#F5F1ED` | Workspace canvas & `.editorial-card` (`#EDE6DF`) |
 
 </div>
 
 ---
 
-## 3. The Problem We're Solving
+## 🧩 3. Platform Capabilities
 
-Modern subscription businesses frequently run billing operations on ad-hoc spreadsheets, legacy ERP add-ons, or disconnected payment gateways. This leads to severe operational friction and revenue leakage:
+> **Transparency Legend:** `🟢 Live` = Interactive/wired end-to-end · `🟡 UI + Local/Mock` = Frontend UI & client logic active (awaiting API wiring) · `🔵 Backend Ready` = Service/model implemented in FastAPI (`docs/` spec)
 
-```
-┌──────────────────────────────────────────────┐       ┌──────────────────────────────────────────────┐
-│        THE SPREADSHEET BOTTLENECK            │  ──►  │            THE SUBSENSE SOLUTION             │
-├──────────────────────────────────────────────┤       ├──────────────────────────────────────────────┤
-│ ✕ Fragmented customer & tier sheets          │       │ ✓ Unified real-time subscriber ledger        │
-│ ✕ Missed renewal windows & delayed follow-up │       │ ✓ Automated renewal risk radar & notices     │
-│ ✕ Error-prone manual invoice calculations    │       │ ✓ Idempotent, zero-touch recurring billing  │
-│ ✕ Multi-rail payment reconciliation friction │       │ ✓ Real-time multi-cycle cashflow audit trail │
-│ ✕ Zero visibility into forward-looking MRR   │       │ ✓ High-precision financial metrics (ARR/MRR) │
-│ ✕ Undetected churn risk until after loss     │       │ ✓ Health score heuristics & anomaly detection│
-└──────────────────────────────────────────────┘       └──────────────────────────────────────────────┘
-```
+### 3.1 Commercial & Subscription Operations
+| Module | Capabilities | Frontend Status | Backend Status |
+| :--- | :--- | :---: | :---: |
+| **Executive Dashboard** | Period-synced KPIs (`30d`/`quarter`/`year`/`all`), interactive Recharts MRR & growth charts, KPI drill-down, safe CSV export | 🟢 Interactive (Mock Store) | 🔵 Schema defined |
+| **Customers Directory** | Live search by company/contact/email, active plan count, lifetime spend ledger | 🟡 Search & Table | 🔵 Model & Schema |
+| **Products & Variants** | Software/add-on/service catalog with variant pricing (e.g., Odoo Connector `+$560`) | 🟡 Catalog Cards | 🔵 Model & Schema |
+| **Subscription Plans** | Daily/Weekly/Monthly/Yearly cycles with lifecycle policy flags (`Auto-close`, `Early close`, `Pause`, `Renew`) | 🟡 Policy Cards | 🔵 Model & Schema |
+| **Quotations & Proposals** | Reusable quote templates, validity tracking, subscription conversion workflow | 🟡 Template & Table | 🔵 Model & Schema |
+| **Subscriptions Ledger** | Live search + 6 status filter pills (`ALL`, `DRAFT`, `QUOTATION`, `CONFIRMED`, `ACTIVE`, `CLOSED`) | 🟡 Search & Filters | 🔵 Service & Model |
 
----
+### 3.2 Finance, Billing & Renewals
+| Module | Capabilities | Frontend Status | Backend Status |
+| :--- | :--- | :---: | :---: |
+| **Invoices & Billing Engine** | Local `DRAFT` → `CONFIRMED` transition, itemized invoice inspector modal, CSV receipt export | 🟡 Partial State + Modal | 🔵 Idempotent Billing Service |
+| **Payments Ledger** | Settled transaction totals, multi-rail methods (`ACH`, `BANK_TRANSFER`, `CREDIT_CARD`) | 🟡 Summary & Table | 🔵 Payment Service & Model |
+| **Discounts & Taxes** | Percentage/fixed discount rules, regional tax rates (`TX 8.25%`, `UK VAT 20%`, `IN IGST 18%`) | 🟡 Config Cards | 🔵 Models & Schemas |
+| **Smart Renewals** | Upcoming renewal tracking, 7/3/1-day reminder scheduling, duplicate prevention, renewal history | 🟡 Interactive Notices | 🟢 **6 FastAPI Endpoints Live** |
+| **Security & Settings** | Live password policy validator (`>8` chars, upper, lower, special), RBAC persona preview | 🟡 Live Policy Engine | 🟢 **6 Auth Endpoints Live** |
 
-## 4. Feature Showcase
-
-SUBSENSE separates subscription operations into three tightly integrated functional domains:
-
-### 4.1 Revenue Operations
-
-| Feature Module | Business Impact | Status |
-| :--- | :--- | :---: |
-| **Customer Directory** | Complete B2B account profiles with credit terms, billing addresses, and tax identifiers. | ✅ Implemented |
-| **Product & Variant Catalog** | Support for core services, software seats, tiered variants, and consumable add-ons. | ✅ Implemented |
-| **Subscription Plan Matrix** | Flexible billing frequencies (Daily, Weekly, Monthly, Yearly) with auto-close and pause controls. | ✅ Implemented |
-| **Quotation Engine** | Formally structured commercial proposals with validity countdowns and one-click subscription conversion. | ✅ Implemented |
-| **Subscription Lifecycle** | Five-stage state machine (`Draft` → `Quotation` → `Confirmed` → `Active` → `Closed`). | ✅ Implemented |
-
-### 4.2 Financial Operations
-
-| Feature Module | Business Impact | Status |
-| :--- | :--- | :---: |
-| **Automated Recurring Billing** | Cycle-aware billing runs that generate non-duplicate draft invoices for all active accounts. | ✅ Implemented (Engine in `/lib`) |
-| **Invoice Management** | Complete lifecycle management (`Draft` → `Confirmed` → `Paid` / `Cancelled`) with PDF simulation. | ✅ Implemented |
-| **Payment Reconciliation** | Multi-method transaction ledger (Stripe, Bank Wire, Credit Card, ACH) with remaining balance tracking. | ✅ Implemented |
-| **Tax Configuration** | Multi-jurisdiction tax rate rules with support for compound calculation and regional exemptions. | ✅ Implemented |
-| **Discount Rule Engine** | Percentage and fixed deductions with date ranges, minimum quantity floors, and usage limits. | ✅ Implemented |
-
-### 4.3 Smart Renewal Management
-
-| Feature Module | Business Impact | Status |
-| :--- | :--- | :---: |
-| **Upcoming Renewal Tracking** | Surfaces subscriptions approaching expiry so teams can act before churn risk rises. | ✅ Implemented |
-| **Next Billing & Renewal Date Engine** | Calculates contract renewals and next billing windows using plan frequency logic. | ✅ Implemented |
-| **Configurable Reminder Schedule** | Generates 7, 3, and 1-day warnings before renewals to prevent missed action windows. | ✅ Implemented |
-| **Renewal History Ledger** | Maintains an auditable sequence of previous renewals and duplicate-prevention checks. | ✅ Implemented |
-| **Renewal API Layer** | Exposes endpoints for frontend integrations and operational automation. | ✅ Implemented |
-
-### 4.4 Revenue Intelligence Layer
-
-| Feature Module | Business Impact | Status |
-| :--- | :--- | :---: |
-| **AI Finance Assistant** | Contextual natural-language interface for instant financial queries and scenario simulations. | 🚧 In Progress (Interactive UI Active) |
-| **Smart Renewal Risk Detection** | Heuristic radar scoring accounts based on tenure, past payment speed, and engagement health. | ✅ Implementedd |
-| **Invoice Anomaly Detection** | Rule-based engine identifying statistical outliers, mismatched discounts, and erratic billing values. | ✅ Implemented |
-| **Subscription Health Score** | Normalized 0–100 health composite rating customer risk and expansion readiness. | ✅ Implemented |
-| **Automated Payment Notices** | Schedule-aware dunning reminders to preempt payment defaults and involuntary churn. | 📋 Planned |
-| **Smart Discount Recommender** | Margin-aware discount recommendations preventing over-discounting on contract renewals. | 📋 Planned |
+### 3.3 Revenue Intelligence Suite
+| Module | Capabilities | Frontend Status | Backend Status |
+| :--- | :--- | :---: | :---: |
+| **AI Finance Assistant** | Prompt input, suggested queries, conversational history view | 🟡 Prototype UI | 🔵 Rule-based Query Service |
+| **Renewal Risk Radar** | Risk scoring (`0–100`), primary friction signals, stateful mitigation action queue | 🟡 Interactive Queue | 🔵 Risk Heuristic Service |
+| **Subscription Health** | Normalized composite health scoreboard (`0–100`), usage trend & reliability badges | 🟡 Dynamic Avg + Cards | 🔵 Health Heuristic Service |
+| **Invoice Anomalies** | Variance spike flagging (`PRICE_SPIKE`, `DISCOUNT_MISMATCH`, `TAX_ANOMALY`) | 🟡 Alert Cards | 🔵 Anomaly Heuristic Service |
 
 ---
 
-## 5. Visual System Architecture
+## 🏛️ 4. System Architecture
 
-SUBSENSE is structured around a decoupled, API-first architecture designed to scale seamlessly from frontend prototyping to enterprise distributed deployment:
-
+### Layered Platform Architecture
 ```mermaid
-graph TD
-    subgraph PresentationLayer ["Frontend Layer (Next.js 15 + React 19)"]
-        UI["Web Client Interface"] --> Router["App Router (Dashboard & Portals)"]
-        Router --> Layouts["Editorial Shell (Sidebar, Navbar, Right Rail)"]
-        Layouts --> Views["Domain Pages (Billing, Subscriptions, Customers, Analytics)"]
+flowchart LR
+    subgraph Client ["Frontend — Next.js 15.5 + React 19 + Tailwind v4"]
+        Router["App Router (17 Routes)"] --> Shell["DashboardShell (Sidebar, Navbar, Notifications)"]
+        Shell --> Modules["Dashboard, Commercial, Billing & Intelligence Views"]
+        Modules --> Utils["/lib (calculator.ts, validation.ts, exportCsv.ts)"]
+        Modules --> Store["/data (Mock Datasets) + AuthContext"]
     end
 
-    subgraph DomainEngine ["Frontend Domain & Calculation Engine"]
-        Views --> Contexts["State & Role Contexts (Admin, Staff, Customer)"]
-        Contexts --> CalcEngine["Deterministic Billing, Tax & Margin Calculator (/lib)"]
-        Contexts --> MockStore["Enterprise Mock Datasets (/data)"]
+    subgraph API ["Backend — FastAPI + Pydantic v2"]
+        Gateway["REST API (/api/v1)"]
+        Gateway --> AuthRouter["auth.py (6 Endpoints — Live)"]
+        Gateway --> RenewalRouter["renewals.py (6 Endpoints — Live)"]
+        Gateway -.-> PlannedRouters["Customers, Plans, Subscriptions, Invoices, Payments, Intelligence"]
+        PlannedRouters --> Services["billing_service, subscription_service, payment_service, intelligence_service"]
     end
 
-    subgraph ServiceIntegration ["Backend API Specification (docs/api-contracts.md)"]
-        Contexts -.->|"REST / OpenAPI 3.0"| Gateway["FastAPI REST Application"]
-        Gateway --> AuthSvc["JWT Authentication & RBAC Guard"]
-        Gateway --> SubSvc["Subscription Lifecycle Service"]
-        Gateway --> BillSvc["Automated Billing Engine & Cron Worker"]
-        Gateway --> IntelSvc["Revenue Intelligence & Anomaly Service"]
+    subgraph Data ["Persistence — SQLAlchemy 2.0"]
+        AuthRouter --> ORM["16 Relational ORM Models"]
+        RenewalRouter --> ORM
+        Services --> ORM
+        ORM --> DB[("SQLite (Dev) / PostgreSQL 15+ (Target)")]
     end
 
-    subgraph StorageLayer ["Persistence Specification (docs/database-schema.md)"]
-        SubSvc --> ORM["SQLAlchemy 2.0 ORM Engine"]
-        BillSvc --> ORM
-        IntelSvc --> ORM
-        ORM --> DB[("PostgreSQL 15+ Relational Database")]
-    end
+    Store -.->|"Target REST Integration"| Gateway
 ```
 
----
-
-## 6. Subscription Lifecycle
-
-SUBSENSE enforces a strict, auditable state machine for all recurring contracts. Transitions prevent unauthorized billing and guarantee financial consistency:
-
+### Subscription & Billing State Machine
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft : Customer selects plan, variants & items
-    Draft --> Quotation : Sales rep issues proposal with expiry date
-    Quotation --> Confirmed : Customer accepts terms & pricing
-    Quotation --> Closed : Expiry date elapsed without approval
-    Confirmed --> Active : Activation date reached; billing schedule initiates
-    Active --> Active : Periodic cycle elapses -> Automated Invoice Generated
-    Active --> Closed : Contract term completed or early cancellation
+    [*] --> Draft : Select customer, plan & variants
+    Draft --> Quotation : Issue proposal with expiry countdown
+    Quotation --> Confirmed : Customer approves pricing & terms
+    Quotation --> Closed : Validity window expires
+    Confirmed --> Active : Activation date reached
+    Active --> Active : Cycle due → Idempotent Draft Invoice
+    Active --> Paused : Temporary suspension (if plan allows)
+    Paused --> Active : Resume subscription
+    Active --> Closed : Term completed or early cancellation
     Closed --> [*]
 ```
 
-### Invoicing & Payment Sub-Lifecycle
+---
 
-1. **Cycle Trigger**: When an `Active` subscription reaches its billing day, the engine creates a `Draft` invoice.
-2. **Duplicate Prevention**: An idempotent period key `(subscription_id, period_start, period_end)` prevents duplicate billing runs.
-3. **Confirmation**: Once reviewed, the invoice is marked `Confirmed`, locking line items, tax computations, and receivable totals.
-4. **Settlement**: Recorded payments transition the invoice to `Paid`. If payments are partial, remaining balances are tracked on the customer ledger.
+## 🗺️ 5. Application Route Atlas (17 Routes)
+
+<details open>
+<summary><strong>Click to collapse/expand all 17 verified Next.js App Router pages</strong></summary>
+
+| Route | Purpose | Key Components |
+| :--- | :--- | :--- |
+| `/` & `/dashboard` | Executive Business Overview & Alias | `PageHeader`, `MetricCard`, `RevenueChart`, `SubscriptionChart`, `RevenueBreakdown`, `RecentTransactions`, `UpcomingRenewals`, `RenewalRiskOverview`, `SubscriptionHealthSummary`, `ActivityFeed` |
+| `/analytics` | Revenue & Cohort Performance | `RevenueChart`, `SubscriptionChart`, `RevenueBreakdown` |
+| `/customers` | B2B Client Directory | Search bar, Customer table, Empty state |
+| `/products` | Product & Variant Catalog | Product cards, Nested variant pricing tiers |
+| `/plans` | Billing Cycle & Policy Matrix | Plan cards, Lifecycle policy indicators (`Check` / `X`) |
+| `/quotations` | Proposals & Quote Templates | Template banner, Quotations table |
+| `/subscriptions` | Master Subscription Ledger | Search bar, 6 status filter pills, Lifecycle table |
+| `/invoices` | Recurring Billing & Receivables | Local `Confirm` action, Invoices table |
+| `/payments` | Payment Settlements Ledger | Settled sum KPI, Multi-rail payments table |
+| `/discounts` | Promotional & Bulk Rules | Scope, threshold & validity cards |
+| `/taxes` | Multi-Region Tax Rules | Default tax badge, Regional tax rate cards |
+| `/settings` | Organization & Security Governance | `#company-info`, `#password-policy` live validator, RBAC staff gate |
+| `/intelligence/assistant` | Conversational Finance Assistant | Prompt suggestions, Chat stream |
+| `/intelligence/renewal-risk` | Churn & Renewal Risk Console | `RenewalRiskOverview`, Smart discount recommendations |
+| `/intelligence/health-score` | Account Health Matrix | `SubscriptionHealthSummary` |
+| `/intelligence/invoice-anomalies` | Billing Anomaly Inspector | Variance alerts, Severity badges |
+
+</details>
 
 ---
 
-## 7. Technology Stack
-
-SUBSENSE is built with modern, production-grade enterprise technologies:
-
-### Frontend Architecture (Current Implementation)
-- **Framework**: Next.js 15.5 with Turbopack App Router
-- **UI Runtime**: React 19.1
-- **Language**: TypeScript 5 (Strict Mode enabled)
-- **Design System & Styling**: Tailwind CSS v4 with curated HSL luxury palette
-- **Data Visualization**: Recharts 3.10 (Responsive MRR charts, renewal distribution, cashflow curves)
-- **Component Primitives**: Lucide React 1.66 iconography, clsx, tailwind-merge
-- **State Management**: React 19 Contexts for RBAC, personas, and notification streams
-
-### Backend Architecture (Target Specification — `docs/`)
-- **Web Framework**: Python 3.11+ with FastAPI (Asynchronous ASGI)
-- **Database Engine**: PostgreSQL 15+
-- **ORM & Migrations**: SQLAlchemy 2.0 + Alembic migration scripts
-- **Authentication**: OAuth2 Password Bearer with JWT tokens & Argon2 password hashing
-- **Precision Accounting**: Python `decimal.Decimal` arithmetic ensuring zero floating-point roundoff
-
----
-
-## 8. Product Preview
-
-<div align="center">
-
-### *Inside SUBSENSE*
-
-</div>
-
-SUBSENSE delivers a unified workspace experience across all 16 operational routes:
-
-```
-┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  SUBSENSE [NAVBAR: Dark Espresso #352C29 | Search | Notifications | Active Role: ADMIN ]         │
-├────────────────────┬─────────────────────────────────────────────────┬───────────────────────────┤
-│ ❖ SUBSENSE         │  DASHBOARD OVERVIEW                             │  QUICK METRICS            │
-│                    │  • Total MRR: $128,450.00 (+12.4%)              │  • Active Subscriptions:  │
-│ 📁 MANAGEMENT      │  • Annual Run Rate (ARR): $1,541,400.00         │    42 accounts            │
-│  - Customers       │  • Net Revenue Retention: 114.2%                │  • Pending Invoices: 7    │
-│  - Products        │                                                 │  • Avg Health Score: 87   │
-│  - Plans           ├─────────────────────────────────────────────────┼───────────────────────────┤
-│  - Quotations      │  MRR EXPANSION & REVENUE DISTRIBUTION (Recharts)│  RENEWAL RISK RADAR       │
-│  - Subscriptions   │  [ Line chart showing Month-over-Month growth ] │  ▲ Apex Global (Score 42) │
-│                    │                                                 │  ▼ NovaTech (Score 89)    │
-│ 💳 FINANCE         ├─────────────────────────────────────────────────┼───────────────────────────┤
-│  - Invoices        │  RECENT TRANSACTIONS & REVENUE BREAKDOWN        │  UPCOMING RENEWALS        │
-│  - Payments        │  INV-2026-089  |  Acme Corp  |  $12,400  [PAID] │  • 3 contracts in 7 days  │
-│  - Taxes           │  INV-2026-090  |  Starlight  |   $4,200  [PEND] │  • Value: $38,500.00      │
-└────────────────────┴─────────────────────────────────────────────────┴───────────────────────────┘
-```
-
-> **Design Asset Verification**:
-> Official branding assets are located in [`frontend/public/logo/`](file:///c:/Users/KiTE/OneDrive/Desktop/SUBSENSE/frontend/public/logo/):
-> - `subsense-logo.png` — Official high-resolution primary brand emblem
-> - `subsense-logo-dark.png` — Dark background contrast variant
-> - `subsense-icon.png` — Compact favicon and avatar icon
-> - `subsense-logo.svg` — Scalable vector asset
-
----
-
-## 9. Installation Experience
+## ⚡ 6. Quick Start
 
 ### Prerequisites
-- **Node.js**: `v18.18.0` or higher (verified on Node.js 24)
-- **npm**: `v9.0.0` or higher
-- **Python**: `v3.11` or higher (for future backend service)
-- **Git**: Installed and configured
+- **Node.js** `18.18+` (verified on Node `24`) & **npm** `9+`
+- **Python** `3.11+`
+- **Git**
 
-### Frontend Quick Start (PowerShell / Windows)
-
+### 1️⃣ Start the Frontend (`http://localhost:3000`)
 ```powershell
-# 1. Clone repository
 git clone https://github.com/dtharshini2730-cyber/Subscription_Management_System.git
-cd Subscription_Management_System
+cd Subscription_Management_System/frontend
 
-# 2. Enter frontend directory
-cd frontend
-
-# 3. Install dependencies
 npm install
-
-# 4. Start local development server with Turbopack
 npm run dev
 ```
 
-Open your browser and navigate to **`http://localhost:3000`**.
+| Verification Command | Purpose |
+| :--- | :--- |
+| `npx tsc --noEmit` | Strict TypeScript type checking |
+| `npm run lint` | ESLint 9 code quality checks |
+| `npm run build` | Production build (`next build --turbopack`) |
 
-### Available npm Scripts
-
-| Script | Command | Purpose |
-| :--- | :--- | :--- |
-| `npm run dev` | `next dev --turbopack` | Starts local Next.js development server with instant Turbopack refresh |
-| `npm run build` | `next build` | Compiles production bundle and checks static page exports |
-| `npm run start` | `next start` | Runs the compiled production build locally |
-| `npm run lint` | `eslint` | Runs ESLint 9 code quality and convention checks |
-
-### Backend Setup (FastAPI + Renewal Engine Active)
-
+### 2️⃣ Start the FastAPI Backend (`http://localhost:8000/docs`)
 ```powershell
-# Navigate to backend directory
-cd backend
+cd ../backend
 
-# Create and activate virtual environment
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-
-# Install backend dependencies
 pip install -r requirements.txt
 
-# Start FastAPI development server
 uvicorn app.main:app --reload --port 8000
 ```
-
-The backend now includes a working subscription renewal management module with reminder scheduling, duplicate prevention, and renewal history tracking.
+> On startup, `app.main` initializes the database schema (`sqlite:///./subsense.db` by default, with `GUID` dual-dialect support for PostgreSQL) and auto-seeds the default administrator account from `.env`.
 
 ---
 
-## 10. Project Directory Structure
+## 📂 7. Repository Architecture
+
+<details>
+<summary><strong>Explore complete verified repository layout</strong></summary>
 
 ```text
 SUBSENSE/
-├── docs/                                 # Architectural specifications & database schemas
-│   ├── api-contracts.md                  # RESTful API endpoints & OpenAPI data contracts
-│   ├── architecture.md                   # Multi-tier system architecture specification
-│   ├── database-schema.md                # PostgreSQL DDL, foreign keys, and indexes
-│   └── user-roles.md                     # Granular Role-Based Access Control (RBAC) matrix
-│
-├── frontend/                             # Next.js 15 enterprise frontend application
-│   ├── public/                           # Static assets
-│   │   ├── images/                       # UI references & hero artwork
-│   │   └── logo/                         # Official SUBSENSE 3D ribbon logos (PNG & SVG)
-│   ├── src/
-│   │   ├── app/                          # Next.js App Router (21 production routes)
-│   │   │   ├── (auth)/                   # Authentication flows (Login, Register, Forgot)
-│   │   │   ├── analytics/                # Financial and cohort analytics
-│   │   │   ├── customers/                # B2B Customer Directory & account profiles
-│   │   │   ├── discounts/                # Discount rule builder & threshold controls
-│   │   │   ├── intelligence/             # Revenue Intelligence sub-routes
-│   │   │   │   ├── assistant/            # AI Finance Assistant conversational interface
-│   │   │   │   ├── health-score/         # Account Health Score breakdown matrix
-│   │   │   │   ├── invoice-anomalies/    # Real-time billing anomaly audit log
-│   │   │   │   └── renewal-risk/         # Predictive contract renewal radar
-│   │   │   ├── invoices/                 # Invoice generation & PDF dispatch simulation
-│   │   │   ├── payments/                 # Multi-rail payment reconciliation ledger
-│   │   │   ├── plans/                    # Multi-frequency subscription plan catalog
-│   │   │   ├── products/                 # Products, software items & variant configurations
-│   │   │   ├── quotations/               # Quotation draft builder & conversion tools
-│   │   │   ├── settings/                 # System, company, and security settings
-│   │   │   ├── subscriptions/            # Subscription lifecycle management table
-│   │   │   ├── taxes/                    # Tax rule configuration & regional rates
-│   │   │   ├── globals.css               # Design system tokens, warm cards & theme utilities
-│   │   │   ├── layout.tsx                # Global Root Layout with font imports
-│   │   │   └── page.tsx                  # Executive Financial Overview Dashboard
-│   │   │
-│   │   ├── components/                   # Reusable UI component library
-│   │   │   ├── dashboard/                # Metric cards, revenue charts, activity feeds
-│   │   │   ├── layout/                   # Sidebar, Navbar, RightRail, ProfileDropdown
-│   │   │   └── ui/                       # Badges, Buttons, Cards, StatusBadges, Logo
-│   │   │
-│   │   ├── data/                         # Domain mock datasets (Customers, Invoices, Plans)
-│   │   ├── lib/                          # Deterministic calculators, formatters, validators
-│   │   └── types/                        # Strongly typed TypeScript domain definitions
-│   │
-│   ├── package.json                      # Frontend dependencies and npm scripts
-│   ├── tsconfig.json                     # Strict TypeScript compiler options
-│   └── next.config.ts                    # Next.js build and routing settings
-│
-├── backend/                              # Python FastAPI REST API service
-│   ├── app/                              # Application modules
-│   │   ├── core/                         # Security, JWT, config & CORS settings
-│   │   ├── db/                           # SQLAlchemy engine & session dependency
-│   │   ├── models/                       # Relational database models (Users, Subscriptions)
-│   │   ├── routers/                      # API route handlers (Auth, Billing, Customers)
-│   │   ├── schemas/                      # Pydantic v2 validation models
-│   │   ├── services/                     # Business logic & billing automation
-│   │   └── utils/                        # Password hashing & helper functions
-│   └── requirements.txt                  # Python dependencies (FastAPI, SQLAlchemy, etc.)
-│
-├── .gitignore                            # Comprehensive ignore list (node_modules, .next, etc.)
-└── README.md                             # SUBSENSE official documentation homepage
+├── docs/
+│   ├── api-contracts.md            # REST endpoint specifications
+│   ├── architecture.md             # System & billing engine design
+│   ├── database-schema.md          # Relational schema & DDL reference
+│   └── user-roles.md               # Admin / Staff / Customer RBAC matrix
+├── frontend/
+│   ├── public/
+│   │   ├── images/                 # UI artwork & reference assets
+│   │   └── logo/                   # Official SUBSENSE logos (PNG & SVG)
+│   └── src/
+│       ├── app/                    # 17 App Router pages + layout.tsx + globals.css
+│       ├── components/
+│       │   ├── dashboard/          # Charts, KPIs, ledger, renewals, risk, health, feed
+│       │   ├── layout/             # DashboardShell, Sidebar, Navbar, Notifications, Profile
+│       │   └── ui/                 # Button, Badge, StatusBadge, SubsenseLogo, Card
+│       ├── contexts/               # AuthContext (persona & RBAC state)
+│       ├── data/                   # 12 structured mock data modules
+│       ├── lib/                    # calculator.ts, exportCsv.ts, formatters.ts, validation.ts
+│       └── types/                  # 12 TypeScript domain definition modules
+└── backend/
+    ├── requirements.txt            # FastAPI, SQLAlchemy, PyJWT, bcrypt, Alembic, pytest
+    └── app/
+        ├── main.py                 # App lifespan, DB init, admin auto-seed, CORS, routers
+        ├── core/                   # config.py, dependencies.py, security.py
+        ├── db/                     # database.py (SQLite/PostgreSQL), base.py
+        ├── models/                 # 16 SQLAlchemy ORM models
+        ├── routers/                # auth.py (6 endpoints), renewals.py (6 endpoints)
+        ├── schemas/                # 13 Pydantic v2 schema modules
+        ├── services/               # billing, intelligence, payment, renewal, subscription
+        └── utils/                  # date_utils.py
 ```
+
+</details>
 
 ---
 
-## 11. Intelligence Layer
+## 🚀 8. Engineering Roadmap
 
-### *Beyond Subscription Management — Into Revenue Intelligence*
-
-Traditional subscription software acts merely as a passive database. SUBSENSE introduces active revenue intelligence to safeguard recurring cashflow:
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                          SUBSENSE REVENUE INTELLIGENCE LAYER                           │
-└───────────────────────────────────┬────────────────────────────────────────────────────┘
-                                    │
-    ┌───────────────────────────────┼───────────────────────────────┐
-    ▼                               ▼                               ▼
-┌─────────────────────────┐   ┌─────────────────────────┐   ┌─────────────────────────┐
-│  RENEWAL RISK RADAR     │   │ INVOICE ANOMALY SENSOR  │   │  HEALTH SCORE MATRIX    │
-│  Multi-factor heuristic │   │ Flags mismatched sums,  │   │ 0-100 normalized score  │
-│  analyzing payment lag, │   │ rogue discounts, and    │   │ assessing customer      │
-│  contract duration, and │   │ sudden variance jumps   │   │ expansion vs. churn     │
-│  usage frequency drop.  │   │ prior to final send.    │   │ likelihood.             │
-│  [Heuristic: ACTIVE]    │   │ [Heuristic: ACTIVE]     │   │ [Heuristic: ACTIVE]     │
-└─────────────────────────┘   └─────────────────────────┘   └─────────────────────────┘
-```
-
-1. **AI Finance Assistant**: Natural-language query interface capable of answering inquiries like *"What is our projected churn for Q4?"* or *"Show all pending invoices over $5,000."*
-2. **Renewal Risk Detection**: Evaluates subscription parameters against historical risk thresholds, alerting account managers 30 days prior to renewal.
-3. **Invoice Anomaly Detection**: Protects company margins by identifying invoices with abnormal line item quantities, unauthorized discount combinations, or zero-tax oversights.
-4. **Subscription Health Composite**: Continuously computes a score (0–100) combining tenure, payment speed, ticket velocity, and plan utilization.
+| Phase | Milestone | Reality Check & Current State |
+| :---: | :--- | :--- |
+| **Phase 1** | **Foundation & Editorial Design System** | `██████████` **Complete** — Next.js 15.5, Tailwind v4 palette, layouts, and `docs/` specs |
+| **Phase 2** | **Core Management UI & Dashboard** | `████████░░` **UI Complete / CRUD Pending** — All 17 routes built; Dashboard interactions & CSV hardened |
+| **Phase 3** | **Automated Recurring Billing Engine** | `████░░░░░░` **In Progress** — `billing_service.py`, `renewals.py`, and `calculator.ts` built; invoice/sub routers pending |
+| **Phase 4** | **Revenue Intelligence & Assistant** | `███░░░░░░░` **In Progress** — 4 intelligence UI views + rule-based backend service ready to connect |
+| **Phase 5** | **Full FastAPI + PostgreSQL Integration** | `███░░░░░░░` **In Progress** — 16 models, 13 schemas, 14 endpoints live; remaining routers & frontend API client pending |
+| **Phase 6** | **Automated Testing & Cloud Deployment** | `░░░░░░░░░░` **Planned** — `pytest` / E2E test suites, Alembic migrations & container deployment |
 
 ---
 
-## 12. Security and Reliability Standards
-
-SUBSENSE is engineered around enterprise compliance standards:
-
-- **Strict Password Enforcement**: Minimum length greater than 8 characters (9+), requiring at least one uppercase letter, one lowercase letter, and one special character.
-- **Granular Role-Based Access Control (RBAC)**: Clear permission boundaries between `Admin` (complete system sovereignty), `Staff` (operational workflows), and `Customer` (self-service portal).
-- **Financial Precision Standard**: All monetary calculations are performed in two-decimal standard arithmetic without floating-point accumulation drift.
-- **Customer Tenant Isolation**: Customer portal sessions are strictly restricted to accessing records matching their authenticated `customer_id`.
-- **Duplicate Prevention**: Billing generation triggers require an idempotent cycle key, ensuring no customer is double-billed for the same period.
-- **Environment Isolation**: All configuration secrets, keys, and credentials are kept out of source control using `.env.local`.
+## 🛡️ Security & Engineering Standards
+- **Password Complexity Policy:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character validation ([`validation.ts`](frontend/src/lib/validation.ts)).
+- **Role-Based Access Control (RBAC):** Clear operational boundaries across `ADMIN`, `STAFF`, and `CUSTOMER` ([`docs/user-roles.md`](docs/user-roles.md)).
+- **Idempotent Billing Guardrails:** Period-key deduplication `(subscription_id, period_start, period_end)` prevents double-billing.
+- **Safe CSV Reporting:** Formula-injection sanitization (`=`, `+`, `-`, `@`) and `Blob` download handling ([`exportCsv.ts`](frontend/src/lib/exportCsv.ts)).
 
 ---
-
-## 13. Roadmap
-
-```
-Phase 1: Foundation & Design System                  [ ████████████████████ ]  100% (Complete)
-Phase 2: Core Management Modules & Premium Theme     [ ████████████████████ ]  100% (Complete)
-Phase 3: Automated Recurring Billing Engine (docs/)  [ ████████████░░░░░░░░ ]   60% (In Progress)
-Phase 4: Revenue Intelligence Suite & AI Assistant   [ ██████████░░░░░░░░░░ ]   50% (In Progress)
-Phase 5: FastAPI Backend & PostgreSQL Integration    [ █████████████░░░░░░░ ]   65% (In Progress — Scaffolding Merged)
-Phase 6: End-to-End Test Suite & Cloud Deployment    [ ░░░░░░░░░░░░░░░░░░░░ ]    0% (Planned)
-```
-
----
-
-## 14. Project Team & Academic Credentials
 
 <div align="center">
 
 ### Developed by **Team SENTINELS**
+**KGiSL Institute of Technology** · *Department of Computer Science & Engineering / IT* · **Academic Year 2026–2027**
 
-**KGiSL Institute of Technology**  
-*Department of Computer Science & Engineering / Information Technology*  
-**Academic Year:** 2026–2027
+*Academic Project License — All rights reserved by Team SENTINELS.*
 
 </div>
-
----
-
-## 15. Contribution & License
-
-### Contribution Workflow
-1. Fork the repository.
-2. Create a standardized feature branch (`git checkout -b feature/quotation-pdf-preview`).
-3. Commit your modifications with descriptive semantic messages (`feat: add quotation PDF generator`).
-4. Ensure all TypeScript types validate (`npx tsc --noEmit`).
-5. Open a Pull Request referencing the related issue.
-
-### License
-This project is developed under the **Academic Project License** for KGiSL Institute of Technology (2026–2027). All rights reserved by **Team SENTINELS**.

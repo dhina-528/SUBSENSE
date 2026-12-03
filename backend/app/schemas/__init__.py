@@ -8,7 +8,15 @@ from app.schemas.subscription import SubscriptionCreate, SubscriptionUpdate, Sub
 from app.schemas.invoice import InvoiceCreate, InvoiceResponse, InvoiceLineCreate, InvoiceLineResponse, BillingRunRequest, BillingRunResponse
 from app.schemas.payment import PaymentCreate, PaymentResponse
 from app.schemas.tax_discount import TaxCreate, TaxUpdate, TaxResponse, DiscountCreate, DiscountUpdate, DiscountResponse
-from app.schemas.dashboard import DashboardOverviewResponse, ActivityItem
+from app.schemas.renewal import (
+    RenewalReminderCreate,
+    RenewalReminderResponse,
+    RenewalHistoryResponse,
+    RenewalSummaryResponse,
+    RenewalRenewRequest,
+)
+from app.schemas.notification import NotificationResponse, AuditLogResponse
+from app.schemas.dashboard import DashboardOverviewResponse, AnalyticsResponse, ActivityItem
 from app.schemas.intelligence import (
     HealthScoreResponse,
     HealthScoreItem,
@@ -72,7 +80,15 @@ __all__ = [
     "DiscountUpdate",
     "DiscountResponse",
     "DashboardOverviewResponse",
+    "AnalyticsResponse",
     "ActivityItem",
+    "RenewalReminderCreate",
+    "RenewalReminderResponse",
+    "RenewalHistoryResponse",
+    "RenewalSummaryResponse",
+    "RenewalRenewRequest",
+    "NotificationResponse",
+    "AuditLogResponse",
     "HealthScoreResponse",
     "HealthScoreItem",
     "RenewalRiskResponse",

@@ -1,20 +1,32 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import List, Optional
-
-from dateutil.relativedelta import relativedelta
+from typing import List, Optional, Union
+import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.plan import Plan
-from app.models.subscription import Subscription
 from app.models.renewal import SubscriptionRenewalHistory, SubscriptionRenewalReminder
+from app.models.subscription import Subscription
+from app.models.user import User
+from app.services.audit_service import create_notification, log_audit
+from app.services.subscription_service import record_subscription_history
+from app.utils.date_utils import get_next_period_dates
 
 REMINDER_DAYS = (7, 3, 1)
 
 
+def _as_uuid(value: Union[str, uuid.UUID]) -> uuid.UUID:
+    if isinstance(value, uuid.UUID):
+        return value
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid UUID identifier")
+
+
 def calculate_next_renewal_date(subscription: Subscription) -> date:
-    """Return the subscription renewal date. For renewal management, this is the contract expiry date."""
+    """Return the subscription renewal date (contract expiry date)."""
     if not subscription.expiry_date:
         return subscription.start_date
     return subscription.expiry_date
@@ -22,17 +34,17 @@ def calculate_next_renewal_date(subscription: Subscription) -> date:
 
 def calculate_next_expiry_for_plan(plan: Optional[Plan], current_expiry_date: date) -> date:
     frequency = (plan.billing_frequency if plan else "MONTHLY").upper()
-    if frequency == "DAILY":
-        return current_expiry_date + relativedelta(days=1)
-    if frequency == "WEEKLY":
-        return current_expiry_date + relativedelta(weeks=1)
-    if frequency == "YEARLY":
-        return current_expiry_date + relativedelta(years=1)
-    return current_expiry_date + relativedelta(months=1)
+    _, next_date = get_next_period_dates(current_expiry_date, frequency)
+    return next_date
 
 
-def generate_renewal_reminders_for_subscription(db: Session, subscription_id: str) -> List[SubscriptionRenewalReminder]:
-    subscription = db.query(Subscription).filter(Subscription.id == subscription_id).first()
+def generate_renewal_reminders_for_subscription(
+    db: Session,
+    subscription_id: Union[str, uuid.UUID],
+    actor: Optional[User] = None,
+) -> List[SubscriptionRenewalReminder]:
+    sub_uuid = _as_uuid(subscription_id)
+    subscription = db.query(Subscription).filter(Subscription.id == sub_uuid).first()
     if not subscription:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
 
@@ -63,6 +75,16 @@ def generate_renewal_reminders_for_subscription(db: Session, subscription_id: st
         db.add(reminder)
         reminders.append(reminder)
 
+    if reminders:
+        log_audit(
+            db,
+            action="RENEWAL_REMINDERS_GENERATE",
+            entity_type="subscription",
+            entity_id=str(subscription.id),
+            details=f"Generated {len(reminders)} reminder(s) for {subscription.subscription_number}",
+            actor=actor,
+        )
+
     db.commit()
     for reminder in reminders:
         db.refresh(reminder)
@@ -80,18 +102,21 @@ def get_upcoming_renewals(db: Session, horizon_days: int = 30) -> List[dict]:
             Subscription.expiry_date >= today,
             Subscription.expiry_date <= window_end,
         )
+        .order_by(Subscription.expiry_date.asc())
         .all()
     )
 
     results: List[dict] = []
     for subscription in subscriptions:
+        # Order desc by reminder_days_before so the soonest upcoming reminder (e.g. 7 days before) is first
         reminders = (
             db.query(SubscriptionRenewalReminder)
             .filter(
                 SubscriptionRenewalReminder.subscription_id == subscription.id,
+                SubscriptionRenewalReminder.renewal_date == subscription.expiry_date,
                 SubscriptionRenewalReminder.reminder_status == "PENDING",
             )
-            .order_by(SubscriptionRenewalReminder.reminder_days_before.asc())
+            .order_by(SubscriptionRenewalReminder.reminder_days_before.desc())
             .all()
         )
 
@@ -104,8 +129,8 @@ def get_upcoming_renewals(db: Session, horizon_days: int = 30) -> List[dict]:
 
         next_reminder_in_days = None
         if reminders:
-            reminder = reminders[0]
-            next_reminder_in_days = (subscription.expiry_date - today).days - reminder.reminder_days_before
+            soonest = reminders[0]
+            next_reminder_in_days = (subscription.expiry_date - today).days - soonest.reminder_days_before
 
         results.append(
             {
@@ -126,17 +151,26 @@ def get_upcoming_renewals(db: Session, horizon_days: int = 30) -> List[dict]:
     return results
 
 
-def get_subscription_reminders(db: Session, subscription_id: str) -> List[SubscriptionRenewalReminder]:
+def get_subscription_reminders(
+    db: Session,
+    subscription_id: Union[str, uuid.UUID],
+) -> List[SubscriptionRenewalReminder]:
+    sub_uuid = _as_uuid(subscription_id)
     return (
         db.query(SubscriptionRenewalReminder)
-        .filter(SubscriptionRenewalReminder.subscription_id == subscription_id)
-        .order_by(SubscriptionRenewalReminder.reminder_days_before.asc())
+        .filter(SubscriptionRenewalReminder.subscription_id == sub_uuid)
+        .order_by(SubscriptionRenewalReminder.renewal_date.desc(), SubscriptionRenewalReminder.reminder_days_before.desc())
         .all()
     )
 
 
-def mark_reminder_as_sent(db: Session, reminder_id: str) -> SubscriptionRenewalReminder:
-    reminder = db.query(SubscriptionRenewalReminder).filter(SubscriptionRenewalReminder.id == reminder_id).first()
+def mark_reminder_as_sent(
+    db: Session,
+    reminder_id: Union[str, uuid.UUID],
+    actor: Optional[User] = None,
+) -> SubscriptionRenewalReminder:
+    rem_uuid = _as_uuid(reminder_id)
+    reminder = db.query(SubscriptionRenewalReminder).filter(SubscriptionRenewalReminder.id == rem_uuid).first()
     if not reminder:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Renewal reminder not found")
 
@@ -144,27 +178,76 @@ def mark_reminder_as_sent(db: Session, reminder_id: str) -> SubscriptionRenewalR
         return reminder
 
     reminder.reminder_status = "SENT"
-    reminder.sent_at = datetime.utcnow()
+    reminder.sent_at = datetime.now(timezone.utc)
     reminder.is_active = False
+    reminder.notes = (
+        f"{reminder.notes or ''} [In-app reminder recorded; external email delivery disabled — no SMTP configured]"
+    ).strip()
+
+    sub = reminder.subscription
+    create_notification(
+        db,
+        title="Renewal Reminder Triggered",
+        message=(
+            f"In-app renewal reminder ({reminder.reminder_days_before}d) logged for "
+            f"{sub.subscription_number if sub else reminder.subscription_id}. Email delivery not configured."
+        ),
+        notif_type="warning",
+        entity_type="renewal_reminder",
+        entity_id=str(reminder.id),
+    )
+    log_audit(
+        db,
+        action="RENEWAL_REMINDER_LOGGED",
+        entity_type="renewal_reminder",
+        entity_id=str(reminder.id),
+        details=f"Marked reminder {reminder.id} as SENT (in-app notification only)",
+        actor=actor,
+    )
+
     db.commit()
     db.refresh(reminder)
     return reminder
 
 
-def renew_subscription(db: Session, subscription_id: str, new_expiry_date: Optional[date] = None, renewal_amount: Optional[Decimal] = None, notes: Optional[str] = None) -> SubscriptionRenewalHistory:
-    subscription = db.query(Subscription).filter(Subscription.id == subscription_id).first()
+def renew_subscription(
+    db: Session,
+    subscription_id: Union[str, uuid.UUID],
+    new_expiry_date: Optional[date] = None,
+    renewal_amount: Optional[Decimal] = None,
+    notes: Optional[str] = None,
+    actor: Optional[User] = None,
+) -> SubscriptionRenewalHistory:
+    sub_uuid = _as_uuid(subscription_id)
+    subscription = db.query(Subscription).filter(Subscription.id == sub_uuid).first()
     if not subscription:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
+
+    current_status = subscription.status.upper()
+    if current_status in {"CLOSED", "DRAFT", "QUOTATION"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Subscriptions in '{current_status}' status cannot be renewed.",
+        )
 
     current_expiry = subscription.expiry_date
     if not current_expiry:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Subscription has no expiry date")
 
+    if date.today() < current_expiry and subscription.plan and not subscription.plan.can_renew_early:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Plan '{subscription.plan.name}' does not allow early renewal before {current_expiry}.",
+        )
+
     if new_expiry_date is None:
         new_expiry_date = calculate_next_expiry_for_plan(subscription.plan, current_expiry)
 
     if new_expiry_date <= current_expiry:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Renewal must extend the subscription beyond the current expiry date")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Renewal must extend the subscription beyond the current expiry date",
+        )
 
     existing_renewal = (
         db.query(SubscriptionRenewalHistory)
@@ -176,14 +259,20 @@ def renew_subscription(db: Session, subscription_id: str, new_expiry_date: Optio
         .first()
     )
     if existing_renewal:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate renewal detected for this subscription period")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate renewal detected for this subscription period",
+        )
 
-    if subscription.status.upper() in {"CLOSED"}:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Closed subscriptions cannot be renewed")
-
-    subscription.expiry_date = new_expiry_date
-    subscription.status = "ACTIVE"
-    subscription.next_billing_date = new_expiry_date
+    # Mark prior expiry reminders inactive
+    (
+        db.query(SubscriptionRenewalReminder)
+        .filter(
+            SubscriptionRenewalReminder.subscription_id == subscription.id,
+            SubscriptionRenewalReminder.renewal_date == current_expiry,
+        )
+        .update({"is_active": False})
+    )
 
     reminder_total = (
         db.query(SubscriptionRenewalReminder)
@@ -194,16 +283,63 @@ def renew_subscription(db: Session, subscription_id: str, new_expiry_date: Optio
         .count()
     )
 
+    previous_status = subscription.status
+    subscription.expiry_date = new_expiry_date
+    subscription.status = "ACTIVE"
+    subscription.pause_reason = None
+    subscription.next_billing_date = current_expiry
+
+    effective_amount = renewal_amount if renewal_amount is not None else (subscription.grand_total or Decimal("0.00"))
+
     history = SubscriptionRenewalHistory(
         subscription_id=subscription.id,
         previous_expiry_date=current_expiry,
         renewed_to_date=new_expiry_date,
-        renewal_amount=renewal_amount or Decimal("0.00"),
+        renewal_amount=effective_amount,
         reminder_count=reminder_total,
         status="RENEWED",
         notes=notes or "Subscription renewed successfully",
     )
     db.add(history)
+
+    # Schedule reminders for the new expiry date
+    for offset in REMINDER_DAYS:
+        db.add(
+            SubscriptionRenewalReminder(
+                subscription_id=subscription.id,
+                renewal_date=new_expiry_date,
+                reminder_days_before=offset,
+                reminder_status="PENDING",
+                notes=f"Renewal reminder scheduled {offset} days before expiry.",
+                is_active=(new_expiry_date - timedelta(days=offset)) >= date.today(),
+            )
+        )
+
+    record_subscription_history(
+        db,
+        subscription_id=subscription.id,
+        from_status=previous_status,
+        to_status="ACTIVE",
+        reason=f"Renewed from {current_expiry} to {new_expiry_date}",
+        actor=actor,
+    )
+    log_audit(
+        db,
+        action="SUBSCRIPTION_RENEW",
+        entity_type="subscription",
+        entity_id=str(subscription.id),
+        details=f"Renewed {subscription.subscription_number} ({current_expiry} -> {new_expiry_date})",
+        actor=actor,
+    )
+    create_notification(
+        db,
+        title="Subscription Renewed",
+        message=f"{subscription.subscription_number} renewed through {new_expiry_date}.",
+        notif_type="success",
+        entity_type="subscription",
+        entity_id=str(subscription.id),
+    )
+
     db.commit()
     db.refresh(history)
     return history

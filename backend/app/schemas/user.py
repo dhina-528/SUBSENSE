@@ -13,6 +13,9 @@ class UserBase(BaseModel):
 class UserRegister(UserBase):
     password: str
     role: Optional[str] = "CUSTOMER"  # Can only be set to STAFF by ADMIN
+    company_name: Optional[str] = None
+    billing_address: Optional[str] = None
+    phone: Optional[str] = None
 
     @field_validator("password")
     @classmethod
@@ -58,8 +61,19 @@ class UserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
+class UserAdminUpdate(BaseModel):
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+    name: Optional[str] = None
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token: str  # For frontend contract compatibility
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user: UserResponse
