@@ -149,3 +149,105 @@ def test_rbac_and_customer_idor_isolation(client, seeded_users):
     )
     assert staff_create.status_code == 201
     assert client.get("/api/v1/auth/users", headers=admin_h).status_code == 200
+
+
+def test_production_security_hardening_and_sanitized_health(client, seeded_users, monkeypatch):
+    import pytest
+    from app.core import config as config_mod
+    from app.core.config import Settings
+    from app.db.database import get_db
+    from app.main import app
+    from app.routers import auth as auth_router
+
+    # Production startup must reject placeholder SECRET_KEY or DEBUG=True
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings(
+            _env_file=None,
+            ENVIRONMENT="production",
+            DEBUG=False,
+            SECRET_KEY="dev-secret-key-for-subsense-local-development",
+        )
+    with pytest.raises(ValueError, match="DEBUG"):
+        Settings(
+            _env_file=None,
+            ENVIRONMENT="production",
+            DEBUG=True,
+            SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+        )
+
+    # Valid production Settings succeeds
+    prod_settings = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        DEBUG=False,
+        SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+    )
+    assert prod_settings.ENVIRONMENT == "production"
+
+    # Non-development forgot-password must NEVER return dev_reset_token even if DEBUG is monkeypatched
+    monkeypatch.setattr(auth_router.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(auth_router.settings, "DEBUG", True)
+    forgot_prod = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "staff.test@subsense.io"},
+    )
+    assert forgot_prod.status_code == 200
+    assert "dev_reset_token" not in forgot_prod.json()["data"]
+
+    # Health check must sanitize DB exception strings
+    class BrokenSession:
+        def execute(self, *_args, **_kwargs):
+            raise RuntimeError("sqlite:////secret/path/internal_trace")
+
+    app.dependency_overrides[get_db] = lambda: BrokenSession()
+    try:
+        health_fail = client.get("/health")
+        assert health_fail.status_code == 503
+        assert health_fail.json()["detail"] == "Database connectivity check failed"
+        assert "secret/path" not in health_fail.text
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    # Local config helper sanity check
+    assert config_mod.settings is not None
+
+
+def test_customer_cannot_pause_or_resume_subscription(client, seeded_users):
+    import datetime as dt
+
+    admin_h = auth_headers_for(client, "admin.test@subsense.io", "Admin@2026!")
+    cust1_h = auth_headers_for(client, "cust1@subsense.io", "Client@2026!")
+
+    prod = client.post(
+        "/api/v1/products",
+        json={"name": "RBAC Suite", "type": "SOFTWARE", "sales_price": "100.00", "cost_price": "20.00"},
+        headers=admin_h,
+    ).json()
+    plan = client.post(
+        "/api/v1/plans",
+        json={
+            "name": "RBAC Monthly",
+            "billing_frequency": "MONTHLY",
+            "price": "100.00",
+            "min_quantity": 1,
+            "available_from": dt.date.today().isoformat(),
+            "can_pause": True,
+        },
+        headers=admin_h,
+    ).json()
+    sub = client.post(
+        "/api/v1/subscriptions",
+        json={
+            "customer_id": str(seeded_users["customer_1"].id),
+            "plan_id": plan["id"],
+            "status": "ACTIVE",
+            "start_date": dt.date.today().isoformat(),
+            "expiry_date": (dt.date.today() + dt.timedelta(days=30)).isoformat(),
+            "payment_terms": "Net 15",
+            "lines": [{"product_id": prod["id"], "quantity": 1, "unit_price": "100.00", "tax_rate": "0.00", "discount_amount": "0.00"}],
+        },
+        headers=admin_h,
+    ).json()
+
+    assert client.post(f"/api/v1/subscriptions/{sub['id']}/pause", json={"reason": "test"}, headers=cust1_h).status_code == 403
+    assert client.post(f"/api/v1/subscriptions/{sub['id']}/resume", headers=cust1_h).status_code == 403

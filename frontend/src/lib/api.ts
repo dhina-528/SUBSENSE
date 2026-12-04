@@ -516,3 +516,24 @@ export interface BackendAuditLog {
   details?: string | null;
   created_at: string;
 }
+
+export interface BackendSubscriptionLifecycleEntry {
+  id: string;
+  subscription_id: string;
+  from_status?: string | null;
+  to_status: string;
+  reason?: string | null;
+  changed_at: string;
+}
+
+export interface BackendRenewalHistory {
+  id: string;
+  subscription_id: string;
+  previous_expiry_date: string;
+  renewed_to_date: string;
+  renewal_amount: string | number;
+  reminder_count: number;
+  status: string;
+  notes?: string | null;
+  renewed_at: string;
+}

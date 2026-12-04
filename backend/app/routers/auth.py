@@ -331,7 +331,7 @@ def forgot_password(
             actor=user,
         )
         db.commit()
-        if settings.DEBUG or settings.ENVIRONMENT.lower() == "development":
+        if settings.DEBUG and settings.ENVIRONMENT.strip().lower() in {"development", "local"}:
             dev_reset_token = token
 
     payload: dict = {

@@ -141,52 +141,54 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-white/10 space-y-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-stone-grey">
-            Local Development Seed Credentials
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setEmail('admin@subsense.io');
-                setPassword('Admin@Subsense123');
-                setError(null);
-              }}
-              className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
-            >
-              <span className="font-bold text-crimson">ADMIN:</span>{' '}
-              <span className="font-mono text-ivory/90">admin@subsense.io</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setEmail('staff@subsense.io');
-                setPassword('Staff@Subsense123');
-                setError(null);
-              }}
-              className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
-            >
-              <span className="font-bold text-blush">STAFF:</span>{' '}
-              <span className="font-mono text-ivory/90">staff@subsense.io</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setEmail('customer@apexlogistics.com');
-                setPassword('Client@Subsense123');
-                setError(null);
-              }}
-              className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
-            >
-              <span className="font-bold text-stone-grey-light">CUSTOMER:</span>{' '}
-              <span className="font-mono text-ivory/90">customer@apexlogistics.com</span>
-            </button>
+        {process.env.NODE_ENV !== 'production' && (
+          <div className="mt-10 pt-6 border-t border-white/10 space-y-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-grey">
+              Local Development Seed Credentials
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setEmail('admin@subsense.io');
+                  setPassword('Admin@Subsense123');
+                  setError(null);
+                }}
+                className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+              >
+                <span className="font-bold text-crimson">ADMIN:</span>{' '}
+                <span className="font-mono text-ivory/90">admin@subsense.io</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setEmail('staff@subsense.io');
+                  setPassword('Staff@Subsense123');
+                  setError(null);
+                }}
+                className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+              >
+                <span className="font-bold text-blush">STAFF:</span>{' '}
+                <span className="font-mono text-ivory/90">staff@subsense.io</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setEmail('customer@apexlogistics.com');
+                  setPassword('Client@Subsense123');
+                  setError(null);
+                }}
+                className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+              >
+                <span className="font-bold text-stone-grey-light">CUSTOMER:</span>{' '}
+                <span className="font-mono text-ivory/90">customer@apexlogistics.com</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Right Form Workspace */}

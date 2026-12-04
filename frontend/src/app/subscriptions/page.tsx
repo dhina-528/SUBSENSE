@@ -23,11 +23,12 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   apiRequest,
-  BackendAuditLog,
   BackendCustomer,
   BackendPlan,
   BackendProduct,
+  BackendRenewalHistory,
   BackendSubscription,
+  BackendSubscriptionLifecycleEntry,
 } from '@/lib/api';
 import { toNumber } from '@/lib/mappers';
 
@@ -79,7 +80,7 @@ export default function SubscriptionsPage() {
   const [pauseReason, setPauseReason] = useState('Seasonal contract hold requested');
   const [closeTarget, setCloseTarget] = useState<BackendSubscription | null>(null);
   const [historySub, setHistorySub] = useState<BackendSubscription | null>(null);
-  const [historyLogs, setHistoryLogs] = useState<BackendAuditLog[]>([]);
+  const [historyLogs, setHistoryLogs] = useState<BackendSubscriptionLifecycleEntry[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
@@ -267,12 +268,12 @@ export default function SubscriptionsPage() {
   const handleRenew = async (sub: BackendSubscription) => {
     setBusyActionId(sub.id);
     try {
-      const renewed = await apiRequest<BackendSubscription>(`/renewals/${sub.id}/renew`, {
+      const renewed = await apiRequest<BackendRenewalHistory>(`/renewals/${sub.id}/renew`, {
         method: 'POST',
         body: JSON.stringify({}),
       });
       setSuccessMessage(
-        `Renewed ${renewed.subscription_number} through ${formatDate(renewed.expiry_date)}.`
+        `Renewed ${sub.subscription_number} (${formatDate(renewed.previous_expiry_date)} → ${formatDate(renewed.renewed_to_date)}, ${formatCurrency(toNumber(renewed.renewal_amount))}).`
       );
       await loadData();
     } catch (err) {
@@ -307,7 +308,7 @@ export default function SubscriptionsPage() {
     setHistoryLogs([]);
     setIsHistoryLoading(true);
     try {
-      const logs = await apiRequest<BackendAuditLog[]>(
+      const logs = await apiRequest<BackendSubscriptionLifecycleEntry[]>(
         `/subscriptions/${sub.id}/lifecycle-history`
       );
       setHistoryLogs(logs);
@@ -491,7 +492,7 @@ export default function SubscriptionsPage() {
                                 </Button>
                               )}
 
-                            {sub.status === 'ACTIVE' && (
+                            {isStaffOrAdmin && sub.status === 'ACTIVE' && (
                               <>
                                 <Button
                                   variant="outline"
@@ -502,21 +503,19 @@ export default function SubscriptionsPage() {
                                 >
                                   <PauseCircle className="w-3 h-3" /> Pause
                                 </Button>
-                                {isStaffOrAdmin && (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={busy}
-                                    onClick={() => handleRenew(sub)}
-                                    className="text-xs gap-1 text-emerald-800 border-emerald-200"
-                                  >
-                                    <RefreshCw className="w-3 h-3" /> Renew
-                                  </Button>
-                                )}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={busy}
+                                  onClick={() => handleRenew(sub)}
+                                  className="text-xs gap-1 text-emerald-800 border-emerald-200"
+                                >
+                                  <RefreshCw className="w-3 h-3" /> Renew
+                                </Button>
                               </>
                             )}
 
-                            {sub.status === 'PAUSED' && (
+                            {isStaffOrAdmin && sub.status === 'PAUSED' && (
                               <Button
                                 variant="primary"
                                 size="sm"
@@ -831,14 +830,18 @@ export default function SubscriptionsPage() {
               {historyLogs.map((log) => (
                 <div key={log.id} className="p-3 rounded-lg bg-ivory border border-blush text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-espresso">{log.action}</span>
+                    <span className="font-bold text-espresso">
+                      {log.from_status
+                        ? `${log.from_status} → ${log.to_status}`
+                        : `Initialized as ${log.to_status}`}
+                    </span>
                     <span className="text-[10px] font-mono text-stone-grey">
-                      {formatDate(log.created_at)}
+                      {formatDate(log.changed_at)}
                     </span>
                   </div>
-                  {log.details && (
-                    <p className="text-[11px] text-stone-grey-dark mt-1">{log.details}</p>
-                  )}
+                  <p className="text-[11px] text-stone-grey-dark mt-1">
+                    {log.reason || 'Lifecycle status transition recorded'}
+                  </p>
                 </div>
               ))}
             </div>

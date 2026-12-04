@@ -1,7 +1,15 @@
 import os
 from typing import List, Union
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+INSECURE_SECRET_KEYS = {
+    "",
+    "dev-secret-key-for-subsense-local-development",
+    "CHANGE_ME_TO_A_CRYPTOGRAPHICALLY_RANDOM_SECRET",
+    "secret",
+    "changeme",
+}
 
 
 class Settings(BaseSettings):
@@ -32,6 +40,18 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        env = self.ENVIRONMENT.strip().lower()
+        if env in {"production", "prod"}:
+            if self.SECRET_KEY.strip() in INSECURE_SECRET_KEYS or len(self.SECRET_KEY.strip()) < 32:
+                raise ValueError(
+                    "Production startup blocked: SECRET_KEY must be set to a cryptographically strong value (>= 32 chars)."
+                )
+            if self.DEBUG:
+                raise ValueError("Production startup blocked: DEBUG must be False in production.")
+        return self
 
     @property
     def cors_origins_list(self) -> List[str]:
