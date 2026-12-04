@@ -251,3 +251,68 @@ def test_customer_cannot_pause_or_resume_subscription(client, seeded_users):
 
     assert client.post(f"/api/v1/subscriptions/{sub['id']}/pause", json={"reason": "test"}, headers=cust1_h).status_code == 403
     assert client.post(f"/api/v1/subscriptions/{sub['id']}/resume", headers=cust1_h).status_code == 403
+
+
+def test_token_revocation_refresh_rotation_and_single_use_reset(client, seeded_users):
+    # 1. Login and verify access token works
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "staff.test@subsense.io", "password": "Staff@2026!"},
+    )
+    assert login_resp.status_code == 200
+    access_1 = login_resp.json()["access_token"]
+    refresh_1 = login_resp.json()["refresh_token"]
+
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {access_1}"}).status_code == 200
+
+    # 2. Refresh rotates refresh_1 -> refresh_2 and revokes refresh_1
+    rot_resp = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_1})
+    assert rot_resp.status_code == 200
+    access_2 = rot_resp.json()["access_token"]
+    refresh_2 = rot_resp.json()["refresh_token"]
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_1}).status_code == 401
+
+    # 3. Logout revokes BOTH access_2 and refresh_2 immediately
+    logout_resp = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {access_2}"},
+        json={"refresh_token": refresh_2},
+    )
+    assert logout_resp.status_code == 200
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {access_2}"}).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_2}).status_code == 401
+
+    # 4. Single-use password reset token & prior session invalidation via token_version
+    login_again = client.post(
+        "/api/v1/auth/login",
+        json={"email": "staff.test@subsense.io", "password": "Staff@2026!"},
+    )
+    pre_reset_access = login_again.json()["access_token"]
+
+    forgot = client.post("/api/v1/auth/forgot-password", json={"email": "staff.test@subsense.io"})
+    reset_token = forgot.json()["data"]["dev_reset_token"]
+    assert reset_token
+
+    reset_ok = client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "email": "staff.test@subsense.io",
+            "token": reset_token,
+            "new_password": "StaffRotated@2026!",
+        },
+    )
+    assert reset_ok.status_code == 200
+
+    # Replay of same reset token must fail with 400
+    reset_replay = client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "email": "staff.test@subsense.io",
+            "token": reset_token,
+            "new_password": "StaffRotatedTwice@2026!",
+        },
+    )
+    assert reset_replay.status_code == 400
+
+    # Pre-reset active session must now be invalidated (401)
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {pre_reset_access}"}).status_code == 401

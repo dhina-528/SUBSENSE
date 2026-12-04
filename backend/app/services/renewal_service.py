@@ -10,6 +10,7 @@ from app.models.renewal import SubscriptionRenewalHistory, SubscriptionRenewalRe
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.services.audit_service import create_notification, log_audit
+from app.services.email_service import send_renewal_reminder_email
 from app.services.subscription_service import record_subscription_history
 from app.utils.date_utils import get_next_period_dates
 
@@ -177,20 +178,35 @@ def mark_reminder_as_sent(
     if reminder.reminder_status == "SENT":
         return reminder
 
+    sub = reminder.subscription
+    email_sent = False
+    if sub and sub.customer and sub.customer.email:
+        delivery = send_renewal_reminder_email(
+            to_email=sub.customer.email,
+            customer_name=sub.customer.contact_name or sub.customer.company_name,
+            subscription_number=sub.subscription_number,
+            renewal_date=str(reminder.renewal_date),
+            days_before=reminder.reminder_days_before,
+        )
+        email_sent = delivery.sent
+
     reminder.reminder_status = "SENT"
     reminder.sent_at = datetime.now(timezone.utc)
     reminder.is_active = False
-    reminder.notes = (
-        f"{reminder.notes or ''} [In-app reminder recorded; external email delivery disabled — no SMTP configured]"
-    ).strip()
+    delivery_note = (
+        "[Email dispatched via SMTP]"
+        if email_sent
+        else "[In-app reminder recorded; SMTP email disabled or failed]"
+    )
+    reminder.notes = f"{reminder.notes or ''} {delivery_note}".strip()
 
-    sub = reminder.subscription
     create_notification(
         db,
         title="Renewal Reminder Triggered",
         message=(
-            f"In-app renewal reminder ({reminder.reminder_days_before}d) logged for "
-            f"{sub.subscription_number if sub else reminder.subscription_id}. Email delivery not configured."
+            f"Renewal reminder ({reminder.reminder_days_before}d) processed for "
+            f"{sub.subscription_number if sub else reminder.subscription_id} "
+            f"({'email sent' if email_sent else 'in-app only'})."
         ),
         notif_type="warning",
         entity_type="renewal_reminder",
@@ -201,7 +217,7 @@ def mark_reminder_as_sent(
         action="RENEWAL_REMINDER_LOGGED",
         entity_type="renewal_reminder",
         entity_id=str(reminder.id),
-        details=f"Marked reminder {reminder.id} as SENT (in-app notification only)",
+        details=f"Marked reminder {reminder.id} as SENT (email_sent={email_sent})",
         actor=actor,
     )
 

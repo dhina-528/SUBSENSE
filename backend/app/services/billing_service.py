@@ -13,6 +13,7 @@ from app.models.subscription import Subscription
 from app.models.user import User
 from app.schemas.invoice import BillingRunResponse, InvoiceCreate
 from app.services.audit_service import create_notification, log_audit
+from app.services.email_service import send_invoice_notification_email
 from app.utils.date_utils import get_next_period_dates
 
 
@@ -46,6 +47,18 @@ def calculate_due_date(issue_date: date, payment_terms: str) -> date:
     if "end of month" in terms:
         return issue_date + relativedelta(day=31)
     return issue_date
+
+
+def _notify_invoice_email(invoice: Invoice, event: str) -> None:
+    if invoice.customer and invoice.customer.email:
+        send_invoice_notification_email(
+            to_email=invoice.customer.email,
+            customer_name=invoice.customer.contact_name or invoice.customer.company_name,
+            invoice_number=invoice.invoice_number,
+            total_amount=f"{invoice.total_amount:.2f}",
+            due_date=str(invoice.due_date),
+            event=event,
+        )
 
 
 def generate_invoice_for_subscription(
@@ -138,6 +151,7 @@ def generate_invoice_for_subscription(
 
     db.commit()
     db.refresh(invoice)
+    _notify_invoice_email(invoice, "DRAFTED")
     return invoice
 
 
@@ -326,6 +340,7 @@ def confirm_invoice(
     )
     db.commit()
     db.refresh(invoice)
+    _notify_invoice_email(invoice, "CONFIRMED")
     return invoice
 
 
@@ -352,4 +367,5 @@ def cancel_invoice(
     )
     db.commit()
     db.refresh(invoice)
+    _notify_invoice_email(invoice, "CANCELLED")
     return invoice

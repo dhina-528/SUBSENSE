@@ -56,7 +56,11 @@ def get_dashboard_overview(db: Session, period: str = "year") -> DashboardOvervi
 
     invoices = db.query(Invoice).all()
     period_invoices = [inv for inv in invoices if inv.issue_date >= start_bound]
-    payments = db.query(Payment).filter(Payment.payment_date >= start_bound).all()
+    payments = (
+        db.query(Payment)
+        .filter(Payment.payment_date >= start_bound, Payment.status == "COMPLETED")
+        .all()
+    )
 
     total_collected = sum(((p.amount or Decimal("0.00")) for p in payments), Decimal("0.00")).quantize(Decimal("0.01"))
     invoiced_revenue = sum(

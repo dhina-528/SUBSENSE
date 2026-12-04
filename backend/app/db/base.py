@@ -10,7 +10,8 @@ from app.models.subscription import Subscription, SubscriptionLine  # noqa
 from app.models.subscription_history import SubscriptionHistory  # noqa
 from app.models.renewal import SubscriptionRenewalReminder, SubscriptionRenewalHistory  # noqa
 from app.models.invoice import Invoice, InvoiceLine  # noqa
-from app.models.payment import Payment  # noqa
+from app.models.payment import Payment, PaymentWebhookEvent  # noqa
 from app.models.tax_discount import Tax, Discount  # noqa
 from app.models.notification import Notification  # noqa
 from app.models.audit_log import AuditLog  # noqa
+from app.models.revoked_token import RevokedToken  # noqa

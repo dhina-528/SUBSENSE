@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Union
 import bcrypt
@@ -52,6 +53,7 @@ def _encode_token(
     email: str,
     purpose: str,
     expires_delta: timedelta,
+    token_version: int = 1,
     extra_claims: Optional[Dict[str, Any]] = None,
 ) -> str:
     now = datetime.now(timezone.utc)
@@ -60,6 +62,8 @@ def _encode_token(
         "email": email,
         "role": role,
         "purpose": purpose,
+        "jti": uuid.uuid4().hex,
+        "tv": token_version,
         "exp": now + expires_delta,
         "iat": now,
     }
@@ -73,11 +77,12 @@ def create_access_token(
     role: str,
     email: str,
     expires_delta: Optional[timedelta] = None,
+    token_version: int = 1,
     extra_claims: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Create signed JWT access token."""
     delta = expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    return _encode_token(subject, role, email, "access", delta, extra_claims)
+    return _encode_token(subject, role, email, "access", delta, token_version, extra_claims)
 
 
 def create_refresh_token(
@@ -85,10 +90,11 @@ def create_refresh_token(
     role: str,
     email: str,
     expires_delta: Optional[timedelta] = None,
+    token_version: int = 1,
 ) -> str:
     """Create signed JWT refresh token."""
     delta = expires_delta or timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    return _encode_token(subject, role, email, "refresh", delta)
+    return _encode_token(subject, role, email, "refresh", delta, token_version)
 
 
 def create_password_reset_token(
@@ -96,10 +102,11 @@ def create_password_reset_token(
     role: str,
     email: str,
     expires_delta: Optional[timedelta] = None,
+    token_version: int = 1,
 ) -> str:
     """Create short-lived signed JWT password reset token."""
     delta = expires_delta or timedelta(minutes=settings.RESET_TOKEN_EXPIRE_MINUTES)
-    return _encode_token(subject, role, email, "password_reset", delta)
+    return _encode_token(subject, role, email, "password_reset", delta, token_version)
 
 
 def _decode_token_with_purpose(token: str, expected_purpose: str) -> Optional[Dict[str, Any]]:

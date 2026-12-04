@@ -1,13 +1,21 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.core.dependencies import get_current_user, require_roles
+from app.core.dependencies import (
+    get_current_user,
+    is_token_revoked,
+    require_roles,
+    revoke_decoded_token,
+    security_bearer,
+)
 from app.core.security import (
     create_access_token,
     create_password_reset_token,
     create_refresh_token,
+    decode_access_token,
     decode_password_reset_token,
     decode_refresh_token,
     get_password_hash,
@@ -18,6 +26,7 @@ from app.models.customer import Customer
 from app.models.user import User
 from app.schemas.user import (
     ForgotPasswordRequest,
+    LogoutRequest,
     RefreshTokenRequest,
     ResetPasswordRequest,
     UserAdminUpdate,
@@ -26,6 +35,10 @@ from app.schemas.user import (
     UserResponse,
 )
 from app.services.audit_service import log_audit
+from app.services.email_service import (
+    send_account_notification_email,
+    send_password_reset_email,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -83,6 +96,7 @@ def register(
     )
     db.commit()
     db.refresh(user)
+    send_account_notification_email(user.email, user.name, user.role)
 
     user_resp = UserResponse.model_validate(user)
     return {
@@ -132,6 +146,7 @@ def register_staff(
     )
     db.commit()
     db.refresh(user)
+    send_account_notification_email(user.email, user.name, user.role)
 
     user_resp = UserResponse.model_validate(user)
     return {
@@ -166,11 +181,13 @@ def login(
         subject=str(user.id),
         role=user.role,
         email=user.email,
+        token_version=user.token_version,
     )
     refresh_token = create_refresh_token(
         subject=str(user.id),
         role=user.role,
         email=user.email,
+        token_version=user.token_version,
     )
 
     log_audit(
@@ -208,7 +225,7 @@ def refresh_access_token(
 ):
     """Issue a new access and refresh token pair from a valid refresh token."""
     payload = decode_refresh_token(data.refresh_token)
-    if not payload or not payload.get("sub"):
+    if not payload or not payload.get("sub") or is_token_revoked(db, payload.get("jti")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -224,22 +241,28 @@ def refresh_access_token(
         )
 
     user = db.query(User).filter(User.id == user_id).first()
-    if not user or not user.is_active:
+    if not user or not user.is_active or payload.get("tv", 1) != user.token_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account not found or inactive",
         )
 
+    # Rotate refresh token: revoke consumed refresh JTI
+    revoke_decoded_token(db, payload, user_id=user.id)
+
     access_token = create_access_token(
         subject=str(user.id),
         role=user.role,
         email=user.email,
+        token_version=user.token_version,
     )
     new_refresh_token = create_refresh_token(
         subject=str(user.id),
         role=user.role,
         email=user.email,
+        token_version=user.token_version,
     )
+    db.commit()
     user_resp = UserResponse.model_validate(user)
     return {
         "success": True,
@@ -259,16 +282,28 @@ def refresh_access_token(
 
 @router.post("/logout")
 def logout(
+    data: Optional[LogoutRequest] = Body(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Record user logout event (client clears stored tokens)."""
+    """Revoke current access token (and optional refresh token) on logout."""
+    if credentials:
+        access_payload = decode_access_token(credentials.credentials)
+        if access_payload:
+            revoke_decoded_token(db, access_payload, user_id=current_user.id)
+
+    if data and data.refresh_token:
+        refresh_payload = decode_refresh_token(data.refresh_token)
+        if refresh_payload:
+            revoke_decoded_token(db, refresh_payload, user_id=current_user.id)
+
     log_audit(
         db,
         action="AUTH_LOGOUT",
         entity_type="user",
         entity_id=str(current_user.id),
-        details=f"User {current_user.email} logged out",
+        details=f"User {current_user.email} logged out (tokens revoked)",
         actor=current_user,
     )
     db.commit()
@@ -315,19 +350,23 @@ def forgot_password(
     """
     user = db.query(User).filter(User.email == data.email.lower()).first()
     dev_reset_token: Optional[str] = None
+    email_delivery_mode = "disabled_no_smtp"
 
     if user and user.is_active:
         token = create_password_reset_token(
             subject=str(user.id),
             role=user.role,
             email=user.email,
+            token_version=user.token_version,
         )
+        delivery = send_password_reset_email(user.email, user.name, token)
+        email_delivery_mode = "smtp" if delivery.sent else ("disabled_no_smtp" if delivery.mode == "disabled" else delivery.mode)
         log_audit(
             db,
             action="PASSWORD_RESET_REQUESTED",
             entity_type="user",
             entity_id=str(user.id),
-            details=f"Password reset token issued for {user.email}",
+            details=f"Password reset token issued for {user.email} (delivery={email_delivery_mode})",
             actor=user,
         )
         db.commit()
@@ -336,7 +375,7 @@ def forgot_password(
 
     payload: dict = {
         "email": data.email.lower(),
-        "email_delivery": "disabled_no_smtp",
+        "email_delivery": email_delivery_mode,
     }
     if dev_reset_token is not None:
         payload["dev_reset_token"] = dev_reset_token
@@ -375,6 +414,12 @@ def reset_password(
             detail="Invalid reset token subject.",
         )
 
+    if is_token_revoked(db, payload.get("jti")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has already been used.",
+        )
+
     user = (
         db.query(User)
         .filter(User.id == token_user_id, User.email == data.email.lower())
@@ -386,7 +431,15 @@ def reset_password(
             detail="Account not found.",
         )
 
+    if payload.get("tv", 1) != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token is no longer valid.",
+        )
+
     user.password_hash = get_password_hash(data.new_password)
+    user.token_version += 1
+    revoke_decoded_token(db, payload, user_id=user.id)
     log_audit(
         db,
         action="PASSWORD_RESET",
@@ -458,6 +511,8 @@ def update_user_access(
         target.role = normalized_role
     if data.is_active is not None:
         target.is_active = data.is_active
+        if not data.is_active:
+            target.token_version += 1
     if data.name is not None and data.name.strip():
         target.name = data.name.strip()
 

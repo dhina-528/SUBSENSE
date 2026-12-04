@@ -25,9 +25,32 @@ class Settings(BaseSettings):
     RESET_TOKEN_EXPIRE_MINUTES: int = 15
 
     DATABASE_URL: str = "sqlite:///./subsense.db"
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
 
     # CORS configuration
     CORS_ORIGINS: Union[str, List[str]] = "http://localhost:3000,http://127.0.0.1:3000"
+    FRONTEND_URL: str = "http://localhost:3000"
+
+    # Configurable SMTP Email Delivery
+    EMAIL_ENABLED: bool = False
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "noreply@subsense.io"
+    SMTP_FROM_NAME: str = "SUBSENSE Billing"
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+
+    # Configurable Payment Gateway Abstraction (simulated | stripe)
+    PAYMENT_PROVIDER: str = "simulated"
+    ALLOW_SIMULATED_PAYMENTS: bool = True
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_CURRENCY: str = "usd"
 
     # Default Seed
     ADMIN_DEFAULT_EMAIL: str = "admin@subsense.io"
@@ -41,16 +64,31 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in {"production", "prod"}
+
+    @property
+    def simulated_payments_allowed(self) -> bool:
+        if self.is_production:
+            return False
+        return self.ALLOW_SIMULATED_PAYMENTS and self.PAYMENT_PROVIDER.strip().lower() == "simulated"
+
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        env = self.ENVIRONMENT.strip().lower()
-        if env in {"production", "prod"}:
+        if self.is_production:
             if self.SECRET_KEY.strip() in INSECURE_SECRET_KEYS or len(self.SECRET_KEY.strip()) < 32:
                 raise ValueError(
                     "Production startup blocked: SECRET_KEY must be set to a cryptographically strong value (>= 32 chars)."
                 )
             if self.DEBUG:
                 raise ValueError("Production startup blocked: DEBUG must be False in production.")
+            if self.PAYMENT_PROVIDER.strip().lower() == "stripe" and (
+                not self.STRIPE_SECRET_KEY.strip() or not self.STRIPE_WEBHOOK_SECRET.strip()
+            ):
+                raise ValueError(
+                    "Production startup blocked: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are required when PAYMENT_PROVIDER=stripe."
+                )
         return self
 
     @property

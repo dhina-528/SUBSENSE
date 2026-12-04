@@ -390,7 +390,15 @@ def get_discount_recommendations(db: Session) -> DiscountRecommendationResponse:
 
 
 def process_finance_query(db: Session, query: str) -> AssistantQueryResponse:
-    q = query.lower().strip()
+    q = (query or "").lower().strip()
+    if not q:
+        return AssistantQueryResponse(
+            query=query,
+            intent="EMPTY_QUERY",
+            answer="Please provide a question about MRR, ARR, overdue invoices, upcoming renewals, or payments.",
+            metrics=[],
+            data={"engine_mode": "deterministic_sql_analytics"},
+        )
     today = date.today()
 
     active_subs = db.query(Subscription).filter(Subscription.status == "ACTIVE").all()
@@ -472,17 +480,26 @@ def process_finance_query(db: Session, query: str) -> AssistantQueryResponse:
         )
 
     if any(k in q for k in ["payment", "collected", "settlement", "revenue"]):
-        total_rev = Decimal(db.query(func.coalesce(func.sum(Payment.amount), 0)).scalar() or 0).quantize(Decimal("0.01"))
-        payment_count = db.query(Payment).count()
+        total_rev = Decimal(
+            db.query(func.coalesce(func.sum(Payment.amount), 0))
+            .filter(Payment.status == "COMPLETED")
+            .scalar()
+            or 0
+        ).quantize(Decimal("0.01"))
+        payment_count = db.query(Payment).filter(Payment.status == "COMPLETED").count()
         return AssistantQueryResponse(
             query=query,
             intent="PAYMENT_SUMMARY",
-            answer=f"Total collected payments: ${total_rev:,.2f} across {payment_count} recorded transaction(s).",
+            answer=f"Total collected payments: ${total_rev:,.2f} across {payment_count} completed transaction(s).",
             metrics=[
                 {"label": "Total Collected", "value": f"${total_rev:,.2f}"},
-                {"label": "Payment Records", "value": str(payment_count)},
+                {"label": "Completed Payments", "value": str(payment_count)},
             ],
-            data={"total_revenue": float(total_rev), "payment_count": payment_count},
+            data={
+                "total_revenue": float(total_rev),
+                "payment_count": payment_count,
+                "engine_mode": "deterministic_sql_analytics",
+            },
         )
 
     if any(k in q for k in ["discount", "tax"]):
@@ -536,7 +553,12 @@ def process_finance_query(db: Session, query: str) -> AssistantQueryResponse:
         )
 
     total_customers = db.query(Customer).filter(Customer.is_active.is_(True)).count()
-    total_collected = Decimal(db.query(func.coalesce(func.sum(Payment.amount), 0)).scalar() or 0).quantize(Decimal("0.01"))
+    total_collected = Decimal(
+        db.query(func.coalesce(func.sum(Payment.amount), 0))
+        .filter(Payment.status == "COMPLETED")
+        .scalar()
+        or 0
+    ).quantize(Decimal("0.01"))
     return AssistantQueryResponse(
         query=query,
         intent="GENERAL_STATUS",

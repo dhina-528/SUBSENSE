@@ -1,16 +1,44 @@
 import uuid
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 from app.core.dependencies import get_current_user, get_customer_for_user, require_roles
 from app.db.database import get_db
 from app.models.invoice import Invoice
 from app.models.payment import Payment
 from app.models.user import User
-from app.schemas.payment import PaymentCreate, PaymentResponse
-from app.services.payment_service import process_payment
+from app.schemas.payment import (
+    CheckoutSessionCreateRequest,
+    CheckoutSessionResponse,
+    PaymentCreate,
+    PaymentResponse,
+    ProviderStatusResponse,
+    VerifyPaymentRequest,
+)
+from app.services.payment_service import (
+    create_gateway_checkout_session,
+    process_gateway_webhook,
+    process_payment,
+    verify_and_settle_checkout,
+)
 
-router = APIRouter(prefix="/payments", tags=["Payments"])
+router = APIRouter(prefix="/payments", tags=["Payments & Gateway"])
+
+
+@router.get("/provider-status", response_model=ProviderStatusResponse)
+def get_payment_provider_status(
+    current_user: User = Depends(get_current_user),
+):
+    provider_name = settings.PAYMENT_PROVIDER.strip().lower()
+    stripe_ready = bool(settings.STRIPE_SECRET_KEY.strip() and settings.STRIPE_WEBHOOK_SECRET.strip())
+    return ProviderStatusResponse(
+        active_provider=provider_name,
+        is_simulated_mode=(provider_name == "simulated"),
+        stripe_configured=stripe_ready,
+        simulated_allowed=settings.simulated_payments_allowed,
+    )
 
 
 @router.get("", response_model=List[PaymentResponse])
@@ -51,6 +79,65 @@ def record_payment_endpoint(
     db: Session = Depends(get_db),
 ):
     return process_payment(db, data, actor=current_user)
+
+
+@router.post("/checkout-session", response_model=CheckoutSessionResponse)
+def create_checkout_session_endpoint(
+    data: CheckoutSessionCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    invoice = db.query(Invoice).filter(Invoice.id == data.invoice_id).first()
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if current_user.role.upper() == "CUSTOMER":
+        own_customer = get_customer_for_user(current_user, db)
+        if not own_customer or invoice.customer_id != own_customer.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Customers can only initiate checkout for their own invoices",
+            )
+    return create_gateway_checkout_session(db, data, actor=current_user)
+
+
+@router.post("/verify", response_model=PaymentResponse)
+def verify_checkout_payment_endpoint(
+    data: VerifyPaymentRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    invoice = db.query(Invoice).filter(Invoice.id == data.invoice_id).first()
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if current_user.role.upper() == "CUSTOMER":
+        own_customer = get_customer_for_user(current_user, db)
+        if not own_customer or invoice.customer_id != own_customer.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Customers can only verify payments for their own invoices",
+            )
+    return verify_and_settle_checkout(
+        db,
+        invoice_id=data.invoice_id,
+        session_id=data.session_id,
+        actor=current_user,
+    )
+
+
+@router.post("/webhooks/{provider_name}")
+async def payment_webhook_endpoint(
+    provider_name: str,
+    request: Request,
+    stripe_signature: str = Header(default="", alias="Stripe-Signature"),
+    db: Session = Depends(get_db),
+):
+    raw_body = await request.body()
+    return process_gateway_webhook(
+        db,
+        provider_name=provider_name,
+        raw_body=raw_body,
+        signature_header=stripe_signature,
+    )
 
 
 @router.get("/{payment_id}", response_model=PaymentResponse)

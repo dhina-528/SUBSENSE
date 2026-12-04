@@ -2,12 +2,14 @@ import uuid
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.dependencies import get_current_user, require_roles
 from app.db.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.notification import AuditLogResponse, NotificationResponse
+from app.services.email_service import is_smtp_configured
 
 router = APIRouter(tags=["Notifications & Audit Logs"])
 
@@ -81,3 +83,19 @@ def list_audit_logs(
     db: Session = Depends(get_db),
 ):
     return db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).all()
+
+
+@router.get("/notifications/email-status")
+def get_email_delivery_status(
+    current_user: User = Depends(require_roles("ADMIN")),
+):
+    """Sanitized SMTP delivery readiness status without exposing secrets."""
+    return {
+        "email_enabled": settings.EMAIL_ENABLED,
+        "smtp_configured": is_smtp_configured(),
+        "smtp_host_set": bool(settings.SMTP_HOST.strip()),
+        "smtp_port": settings.SMTP_PORT,
+        "from_email": settings.SMTP_FROM_EMAIL,
+        "use_tls": settings.SMTP_USE_TLS,
+        "use_ssl": settings.SMTP_USE_SSL,
+    }

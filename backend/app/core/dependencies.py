@@ -1,14 +1,41 @@
 import uuid
 from typing import Generator, List, Optional
+from datetime import datetime, timezone
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.customer import Customer
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 
 security_bearer = HTTPBearer(auto_error=False)
+
+
+def is_token_revoked(db: Session, jti: Optional[str]) -> bool:
+    if not jti:
+        return False
+    return db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first() is not None
+
+
+def revoke_decoded_token(db: Session, payload: dict, user_id: Optional[uuid.UUID] = None) -> None:
+    jti = payload.get("jti")
+    if not jti or is_token_revoked(db, jti):
+        return
+    exp_ts = payload.get("exp")
+    if isinstance(exp_ts, (int, float)):
+        expires_at = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+    else:
+        expires_at = datetime.now(timezone.utc)
+    db.add(
+        RevokedToken(
+            jti=str(jti),
+            user_id=user_id,
+            purpose=str(payload.get("purpose", "unknown")),
+            expires_at=expires_at,
+        )
+    )
 
 
 def get_current_user(
@@ -29,6 +56,13 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if is_token_revoked(db, payload.get("jti")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -61,6 +95,14 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user account",
+        )
+
+    token_version = payload.get("tv", 1)
+    if token_version != getattr(user, "token_version", 1):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session invalidated; please sign in again",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     return user
