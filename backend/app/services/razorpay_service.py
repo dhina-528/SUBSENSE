@@ -6,6 +6,7 @@ from typing import Optional
 import uuid
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -60,6 +61,13 @@ def _assert_invoice_ownership_for_actor(db: Session, invoice: Invoice, actor: Op
             )
 
 
+def _get_invoice_for_update(db: Session, invoice_id: uuid.UUID) -> Optional[Invoice]:
+    query = db.query(Invoice).filter(Invoice.id == invoice_id)
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        query = query.with_for_update()
+    return query.first()
+
+
 def _apply_invoice_settlement(
     db: Session,
     *,
@@ -68,6 +76,11 @@ def _apply_invoice_settlement(
     amount_inr: Decimal,
     actor: Optional[User],
 ) -> None:
+    if (invoice.paid_amount + amount_inr).quantize(Decimal("0.01")) > invoice.total_amount:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invoice has already been settled.",
+        )
     invoice.paid_amount = (invoice.paid_amount + amount_inr).quantize(Decimal("0.01"))
     if invoice.paid_amount >= invoice.total_amount:
         invoice.status = "PAID"
@@ -117,7 +130,7 @@ def create_razorpay_order_for_invoice(
     provider = _get_razorpay_provider()
     provider._ensure_api_keys()
 
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = _get_invoice_for_update(db, invoice_id)
     if not invoice:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
 
@@ -254,7 +267,7 @@ def verify_and_settle_razorpay_payment(
     payment_id = data.razorpay_payment_id.strip()
     signature = data.razorpay_signature.strip()
 
-    invoice = db.query(Invoice).filter(Invoice.id == data.invoice_id).first()
+    invoice = _get_invoice_for_update(db, data.invoice_id)
     if not invoice:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
 
@@ -468,7 +481,7 @@ def handle_razorpay_webhook(
         except ValueError:
             inv_uuid = None
         if inv_uuid:
-            invoice = db.query(Invoice).filter(Invoice.id == inv_uuid).first()
+            invoice = _get_invoice_for_update(db, inv_uuid)
 
     if event.status == "FAILED":
         try:
@@ -659,6 +672,16 @@ def handle_razorpay_webhook(
         )
         db.commit()
         db.refresh(settled_payment)
+    except IntegrityError:
+        db.rollback()
+        if db.query(PaymentWebhookEvent).filter(PaymentWebhookEvent.event_id == event.event_id).first():
+            return {
+                "status": "ok",
+                "deduplicated": True,
+                "event_id": event.event_id,
+                "event_type": event.event_type,
+            }
+        raise
     except Exception:
         db.rollback()
         raise

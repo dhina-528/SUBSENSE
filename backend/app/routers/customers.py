@@ -3,11 +3,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user, get_customer_for_user, require_roles
+from app.core.security import create_customer_invite_token
 from app.db.database import get_db
 from app.models.customer import Customer
 from app.models.user import User
 from app.schemas.customer import CustomerCreate, CustomerResponse, CustomerUpdate
 from app.services.audit_service import log_audit
+from app.services.email_service import send_customer_invitation_email
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
@@ -110,10 +112,17 @@ def update_customer(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
 
     is_customer_role = current_user.role.upper() == "CUSTOMER"
+    is_admin_role = current_user.role.upper() == "ADMIN"
     if is_customer_role:
         own = get_customer_for_user(current_user, db)
         if not own or own.id != customer.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Customers can only update their own profile")
+
+    if data.is_active is not None and not is_admin_role and data.is_active != customer.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only administrators can activate or deactivate customer accounts.",
+        )
 
     if data.email is not None:
         normalized = data.email.lower()
@@ -132,7 +141,7 @@ def update_customer(
         customer.billing_address = data.billing_address.strip()
     if data.tax_identifier is not None:
         customer.tax_identifier = data.tax_identifier
-    if data.is_active is not None and not is_customer_role:
+    if data.is_active is not None and is_admin_role:
         customer.is_active = data.is_active
 
     log_audit(
@@ -169,3 +178,42 @@ def deactivate_customer(
     )
     db.commit()
     return {"success": True, "message": "Customer deactivated"}
+
+
+@router.post("/{customer_id}/invite", status_code=status.HTTP_200_OK)
+def invite_customer_portal_user(
+    customer_id: uuid.UUID,
+    current_user: User = Depends(require_roles("ADMIN", "STAFF")),
+    db: Session = Depends(get_db),
+):
+    """Send a signed single-use portal invitation email to an unlinked customer."""
+    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not customer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    if customer.user_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Customer already has a linked portal user account.",
+        )
+
+    invite_token = create_customer_invite_token(customer.id, customer.email)
+    delivery = send_customer_invitation_email(
+        to_email=customer.email,
+        contact_name=customer.contact_name,
+        company_name=customer.company_name,
+        invite_token=invite_token,
+    )
+    log_audit(
+        db,
+        action="CUSTOMER_INVITE",
+        entity_type="customer",
+        entity_id=str(customer.id),
+        details=f"Dispatched portal invitation to {customer.email}",
+        actor=current_user,
+    )
+    db.commit()
+    return {
+        "success": True,
+        "message": f"Portal invitation dispatched to {customer.email}.",
+        "email_dispatched": delivery.sent,
+    }

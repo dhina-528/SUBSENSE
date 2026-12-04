@@ -157,7 +157,6 @@ def detect_renewal_risks(db: Session) -> RenewalRiskResponse:
         db.query(Subscription)
         .filter(
             Subscription.status.in_(["ACTIVE", "PAUSED"]),
-            Subscription.expiry_date >= today,
             Subscription.expiry_date <= threshold_date,
         )
         .order_by(Subscription.expiry_date.asc())
@@ -190,7 +189,10 @@ def detect_renewal_risks(db: Session) -> RenewalRiskResponse:
             risk_score += 35
             factors.append(f"Subscription is PAUSED ({sub.pause_reason or 'no reason specified'})")
 
-        if days <= 14:
+        if days < 0:
+            risk_score += 35
+            factors.append(f"Contract expired {abs(days)} day(s) ago")
+        elif days <= 14:
             risk_score += 25
             factors.append(f"Contract expires in {days} day(s)")
         elif days <= 30:
@@ -208,7 +210,7 @@ def detect_renewal_risks(db: Session) -> RenewalRiskResponse:
 
         risk_score = max(0, min(100, risk_score))
 
-        if risk_score >= 60 or sub.status == "PAUSED" or overdue_count > 0:
+        if risk_score >= 60 or sub.status == "PAUSED" or overdue_count > 0 or days < 0:
             risk = "HIGH"
             high_risk_count += 1
             action = "Urgent: Resolve overdue balance or pause friction and schedule renewal review."
@@ -322,14 +324,21 @@ def detect_invoice_anomalies(db: Session) -> InvoiceAnomalyResponse:
                             )
                         )
 
-        # 2. Historical variance spike (>= 1.8x average)
-        if len(invoices) >= 2:
-            amounts = [inv.total_amount for inv in invoices]
-            avg = (sum(amounts, Decimal("0.00")) / Decimal(len(amounts))).quantize(Decimal("0.01"))
-            if avg > Decimal("0.00"):
-                for inv in invoices:
-                    ratio = float(inv.total_amount / avg)
+        # 2. Historical variance spike (>= 1.8x leave-one-out peer average across finalized invoices)
+        finalized_invoices = [inv for inv in invoices if inv.status in {"CONFIRMED", "PAID"}]
+        if len(finalized_invoices) >= 2:
+            for inv in finalized_invoices:
+                peer_amounts = [other.total_amount for other in finalized_invoices if other.id != inv.id]
+                if not peer_amounts:
+                    continue
+                peer_avg = (sum(peer_amounts, Decimal("0.00")) / Decimal(len(peer_amounts))).quantize(Decimal("0.01"))
+                if peer_avg > Decimal("0.00"):
+                    ratio = float(inv.total_amount / peer_avg)
                     if ratio >= 1.8:
+                        key = (str(inv.id), "PRICE_SPIKE")
+                        if key in seen_keys:
+                            continue
+                        seen_keys.add(key)
                         deviation = round((ratio - 1.0) * 100, 1)
                         anomalies.append(
                             InvoiceAnomalyItem(
@@ -339,10 +348,10 @@ def detect_invoice_anomalies(db: Session) -> InvoiceAnomalyResponse:
                                 anomaly_type="PRICE_SPIKE",
                                 severity="WARNING",
                                 total_amount=inv.total_amount,
-                                historical_average=avg,
+                                historical_average=peer_avg,
                                 deviation_percent=deviation,
-                                evidence=f"total=${inv.total_amount} vs historical_avg=${avg}",
-                                reason=f"Invoice total is {deviation}% above customer historical average.",
+                                evidence=f"total=${inv.total_amount} vs peer_avg=${peer_avg}",
+                                reason=f"Invoice total is {deviation}% above customer historical peer average.",
                             )
                         )
 
@@ -414,7 +423,9 @@ def process_finance_query(db: Session, query: str) -> AssistantQueryResponse:
     ).quantize(Decimal("0.01"))
     arr = (mrr * Decimal("12")).quantize(Decimal("0.01"))
 
-    if any(k in q for k in ["mrr", "arr", "recurring", "trend"]):
+    if any(k in q for k in ["mrr", "arr", "recurring"]) or (
+        "trend" in q and not any(k in q for k in ["overdue", "unpaid", "renewal", "expir", "payment"])
+    ):
         return AssistantQueryResponse(
             query=query,
             intent="CALCULATE_MRR_ARR",
@@ -520,7 +531,10 @@ def process_finance_query(db: Session, query: str) -> AssistantQueryResponse:
         active_customers = db.query(Customer).filter(Customer.is_active.is_(True)).count()
         top_rows = (
             db.query(Customer.company_name, func.coalesce(func.sum(Invoice.total_amount), 0).label("billed"))
-            .outerjoin(Invoice, Invoice.customer_id == Customer.id)
+            .outerjoin(
+                Invoice,
+                (Invoice.customer_id == Customer.id) & (Invoice.status.in_(["CONFIRMED", "PAID"])),
+            )
             .group_by(Customer.id)
             .order_by(func.coalesce(func.sum(Invoice.total_amount), 0).desc())
             .limit(3)

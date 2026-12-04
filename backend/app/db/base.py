@@ -15,3 +15,4 @@ from app.models.tax_discount import Tax, Discount  # noqa
 from app.models.notification import Notification  # noqa
 from app.models.audit_log import AuditLog  # noqa
 from app.models.revoked_token import RevokedToken  # noqa
+from app.models.rate_limit import AuthRateLimit  # noqa

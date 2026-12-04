@@ -63,20 +63,21 @@ def get_dashboard_overview(db: Session, period: str = "year") -> DashboardOvervi
     )
 
     total_collected = sum(((p.amount or Decimal("0.00")) for p in payments), Decimal("0.00")).quantize(Decimal("0.01"))
+    invoiced_statuses = {"CONFIRMED", "PAID"}
     invoiced_revenue = sum(
-        ((inv.total_amount or Decimal("0.00")) for inv in period_invoices if inv.status != "CANCELLED"),
+        ((inv.total_amount or Decimal("0.00")) for inv in period_invoices if inv.status in invoiced_statuses),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))
 
     confirmed_invoices = [inv for inv in invoices if inv.status == "CONFIRMED"]
     outstanding_amount = sum(
-        ((inv.total_amount - inv.paid_amount) for inv in confirmed_invoices),
+        (max(Decimal("0.00"), inv.total_amount - inv.paid_amount) for inv in confirmed_invoices),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))
 
     overdue_invoices = [inv for inv in confirmed_invoices if inv.due_date < today]
     overdue_amount = sum(
-        ((inv.total_amount - inv.paid_amount) for inv in overdue_invoices),
+        (max(Decimal("0.00"), inv.total_amount - inv.paid_amount) for inv in overdue_invoices),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))
 
@@ -84,11 +85,11 @@ def get_dashboard_overview(db: Session, period: str = "year") -> DashboardOvervi
     draft_count = sum(1 for inv in invoices if inv.status == "DRAFT")
     total_customers = db.query(Customer).filter(Customer.is_active.is_(True)).count()
 
-    # Build monthly revenue series from period invoices & payments
+    # Build monthly revenue series from finalized period invoices & payments
     monthly_mrr: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     monthly_collected: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     for inv in period_invoices:
-        if inv.status != "CANCELLED":
+        if inv.status in invoiced_statuses:
             key = inv.issue_date.strftime("%Y-%m")
             monthly_mrr[key] += inv.total_amount or Decimal("0.00")
     for pay in payments:
@@ -127,7 +128,7 @@ def get_dashboard_overview(db: Session, period: str = "year") -> DashboardOvervi
 
     # Product breakdown from invoice lines in period
     product_totals: Dict[str, Dict] = {}
-    period_inv_ids = {inv.id for inv in period_invoices if inv.status != "CANCELLED"}
+    period_inv_ids = {inv.id for inv in period_invoices if inv.status in invoiced_statuses}
     if period_inv_ids:
         lines = db.query(InvoiceLine).filter(InvoiceLine.invoice_id.in_(period_inv_ids)).all()
         for ln in lines:

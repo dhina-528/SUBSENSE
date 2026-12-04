@@ -120,7 +120,7 @@ def deactivate_tax(
 def list_discounts(
     applies_to: Optional[str] = Query(default=None),
     include_inactive: bool = Query(default=False),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("ADMIN", "STAFF")),
     db: Session = Depends(get_db),
 ):
     query = db.query(Discount)

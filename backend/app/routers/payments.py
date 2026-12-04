@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.dependencies import get_current_user, get_customer_for_user, require_roles
+from app.core.rate_limit import enforce_webhook_rate_limit
 from app.db.database import get_db
 from app.models.invoice import Invoice
 from app.models.payment import Payment
@@ -172,6 +173,7 @@ async def razorpay_webhook_endpoint(
     x_razorpay_event_id: Optional[str] = Header(default=None, alias="X-Razorpay-Event-Id"),
     db: Session = Depends(get_db),
 ):
+    enforce_webhook_rate_limit(db, request=request, provider="razorpay")
     raw_body = await request.body()
     return handle_razorpay_webhook(
         db,
@@ -190,8 +192,9 @@ async def payment_webhook_endpoint(
     x_razorpay_event_id: Optional[str] = Header(default=None, alias="X-Razorpay-Event-Id"),
     db: Session = Depends(get_db),
 ):
-    raw_body = await request.body()
     normalized = provider_name.strip().lower()
+    enforce_webhook_rate_limit(db, request=request, provider=normalized or "unknown")
+    raw_body = await request.body()
     if normalized == "razorpay":
         return handle_razorpay_webhook(
             db,

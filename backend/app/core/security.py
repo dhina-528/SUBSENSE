@@ -34,6 +34,7 @@ def validate_password_complexity(password: str) -> tuple[bool, Optional[str]]:
     - Greater than 8 characters (9+ characters)
     - At least one uppercase letter (A-Z)
     - At least one lowercase letter (a-z)
+    - At least one numeric digit (0-9)
     - At least one special character
     """
     if len(password) <= 8:
@@ -42,6 +43,8 @@ def validate_password_complexity(password: str) -> tuple[bool, Optional[str]]:
         return False, "Password must contain at least one uppercase letter."
     if not re.search(r"[a-z]", password):
         return False, "Password must contain at least one lowercase letter."
+    if not re.search(r"\d", password):
+        return False, "Password must contain at least one numeric digit (0-9)."
     if not re.search(PASSWORD_SPECIAL_CHARS, password):
         return False, "Password must contain at least one special character (!@#$%^&* etc)."
     return True, None
@@ -109,6 +112,16 @@ def create_password_reset_token(
     return _encode_token(subject, role, email, "password_reset", delta, token_version)
 
 
+def create_customer_invite_token(
+    customer_id: Union[str, Any],
+    email: str,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Create signed single-use JWT invitation token binding customer_id and email."""
+    delta = expires_delta or timedelta(hours=settings.INVITE_TOKEN_EXPIRE_HOURS)
+    return _encode_token(str(customer_id), "CUSTOMER", email.lower(), "customer_invite", delta, 1)
+
+
 def _decode_token_with_purpose(token: str, expected_purpose: str) -> Optional[Dict[str, Any]]:
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
@@ -135,3 +148,8 @@ def decode_refresh_token(token: str) -> Optional[Dict[str, Any]]:
 def decode_password_reset_token(token: str) -> Optional[Dict[str, Any]]:
     """Decode and validate JWT password reset token."""
     return _decode_token_with_purpose(token, "password_reset")
+
+
+def decode_customer_invite_token(token: str) -> Optional[Dict[str, Any]]:
+    """Decode and validate JWT customer portal invitation token."""
+    return _decode_token_with_purpose(token, "customer_invite")

@@ -5,20 +5,23 @@ import { PasswordPolicyCheck, UserRole } from '@/types';
  * - More than 8 characters (> 8, i.e., at least 9 characters)
  * - At least one uppercase letter
  * - At least one lowercase letter
+ * - At least one numeric digit (0-9)
  * - At least one special character
  */
 export function validatePasswordPolicy(password: string): PasswordPolicyCheck {
   const minLength = password.length > 8; // Strictly MORE THAN 8 characters
   const hasUppercase = /[A-Z]/.test(password);
   const hasLowercase = /[a-z]/.test(password);
+  const hasNumber = /\d/.test(password);
   const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/.test(password);
 
   return {
     minLength,
     hasUppercase,
     hasLowercase,
+    hasNumber,
     hasSpecialChar,
-    isValid: minLength && hasUppercase && hasLowercase && hasSpecialChar,
+    isValid: minLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar,
   };
 }
 

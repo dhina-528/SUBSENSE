@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     RESET_TOKEN_EXPIRE_MINUTES: int = 15
+    INVITE_TOKEN_EXPIRE_HOURS: int = 48
+
+    # Database-backed multi-worker authentication throttling
+    AUTH_RATE_LIMIT_ENABLED: bool = True
+    AUTH_RATE_LIMIT_LOGIN_MAX: int = 25
+    AUTH_RATE_LIMIT_LOGIN_WINDOW_SECONDS: int = 60
+    AUTH_RATE_LIMIT_SENSITIVE_MAX: int = 10
+    AUTH_RATE_LIMIT_SENSITIVE_WINDOW_SECONDS: int = 300
 
     DATABASE_URL: str = "sqlite:///./subsense.db"
     DB_POOL_SIZE: int = 10

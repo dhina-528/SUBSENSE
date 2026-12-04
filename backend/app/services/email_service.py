@@ -161,3 +161,22 @@ def send_account_notification_email(to_email: str, user_name: str, role: str) ->
         f"Sign in at: {settings.FRONTEND_URL.rstrip('/')}/login\n"
     )
     return dispatch_email(to_email, subject, text_body)
+
+
+def send_customer_invitation_email(
+    to_email: str,
+    contact_name: str,
+    company_name: str,
+    invite_token: str,
+) -> EmailDeliveryResult:
+    base = settings.FRONTEND_URL.rstrip("/")
+    query = urlencode({"mode": "register", "email": to_email, "invite_token": invite_token})
+    invite_url = f"{base}/login?{query}"
+    subject = f"SUBSENSE Customer Portal Invitation — {company_name}"
+    text_body = (
+        f"Hello {contact_name},\n\n"
+        f"You have been invited to access the SUBSENSE customer portal for {company_name}.\n"
+        f"Complete registration within {settings.INVITE_TOKEN_EXPIRE_HOURS} hours using this link:\n"
+        f"{invite_url}\n"
+    )
+    return dispatch_email(to_email, subject, text_body)

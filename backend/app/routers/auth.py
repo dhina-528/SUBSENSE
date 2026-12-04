@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -11,11 +11,13 @@ from app.core.dependencies import (
     revoke_decoded_token,
     security_bearer,
 )
+from app.core.rate_limit import enforce_auth_rate_limit
 from app.core.security import (
     create_access_token,
     create_password_reset_token,
     create_refresh_token,
     decode_access_token,
+    decode_customer_invite_token,
     decode_password_reset_token,
     decode_refresh_token,
     get_password_hash,
@@ -46,20 +48,66 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(
     data: UserRegister,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """
     Register a new customer user account.
-    Validates email uniqueness and password complexity (>8 chars, upper, lower, special).
-    Public registration always assigns CUSTOMER role; optionally creates a linked Customer profile.
+    Validates email uniqueness and password complexity (>8 chars, upper, lower, digit, special).
+    Never links pre-existing Customer records solely by matching email; requires a verified signed invite_token.
     """
     normalized_email = data.email.lower()
+    enforce_auth_rate_limit(
+        db,
+        request=request,
+        scope="register",
+        max_attempts=settings.AUTH_RATE_LIMIT_SENSITIVE_MAX,
+        window_seconds=settings.AUTH_RATE_LIMIT_SENSITIVE_WINDOW_SECONDS,
+        account_identifier=normalized_email,
+    )
+
     existing = db.query(User).filter(User.email == normalized_email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A user with this email address already exists.",
         )
+
+    invite_payload = None
+    invited_customer = None
+    if data.invite_token:
+        invite_payload = decode_customer_invite_token(data.invite_token.strip())
+        if (
+            not invite_payload
+            or is_token_revoked(db, invite_payload.get("jti"))
+            or str(invite_payload.get("email") or "").lower() != normalized_email
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid, expired, or already used customer invitation token.",
+            )
+        try:
+            invite_customer_id = uuid.UUID(str(invite_payload["sub"]))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid customer invitation target.",
+            ) from exc
+
+        invited_customer = (
+            db.query(Customer)
+            .filter(
+                Customer.id == invite_customer_id,
+                Customer.email == normalized_email,
+                Customer.user_id.is_(None),
+            )
+            .first()
+        )
+        if not invited_customer:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Customer invitation is no longer eligible.",
+            )
 
     user = User(
         email=normalized_email,
@@ -71,20 +119,22 @@ def register(
     db.add(user)
     db.flush()
 
-    existing_customer = db.query(Customer).filter(Customer.email == normalized_email).first()
-    if existing_customer and existing_customer.user_id is None:
-        existing_customer.user_id = user.id
-    elif not existing_customer and data.company_name:
-        customer = Customer(
-            user_id=user.id,
-            company_name=data.company_name,
-            contact_name=data.name,
-            email=normalized_email,
-            phone=data.phone,
-            billing_address=data.billing_address or "Address pending",
-            is_active=True,
-        )
-        db.add(customer)
+    if invited_customer is not None and invite_payload is not None:
+        invited_customer.user_id = user.id
+        revoke_decoded_token(db, invite_payload, user_id=user.id)
+    else:
+        existing_customer = db.query(Customer).filter(Customer.email == normalized_email).first()
+        if not existing_customer and data.company_name:
+            customer = Customer(
+                user_id=user.id,
+                company_name=data.company_name,
+                contact_name=data.name,
+                email=normalized_email,
+                phone=data.phone,
+                billing_address=data.billing_address or "Address pending",
+                is_active=True,
+            )
+            db.add(customer)
 
     log_audit(
         db,
@@ -160,10 +210,20 @@ def register_staff(
 @router.post("/login")
 def login(
     data: UserLogin,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """Authenticate user with email and password, issuing JWT access and refresh tokens."""
-    user = db.query(User).filter(User.email == data.email.lower()).first()
+    normalized_email = data.email.lower()
+    enforce_auth_rate_limit(
+        db,
+        request=request,
+        scope="login",
+        max_attempts=settings.AUTH_RATE_LIMIT_LOGIN_MAX,
+        window_seconds=settings.AUTH_RATE_LIMIT_LOGIN_WINDOW_SECONDS,
+        account_identifier=normalized_email,
+    )
+    user = db.query(User).filter(User.email == normalized_email).first()
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -341,6 +401,7 @@ def get_current_user_profile(
 @router.post("/forgot-password")
 def forgot_password(
     data: ForgotPasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """
@@ -348,7 +409,16 @@ def forgot_password(
     Email delivery is not configured unless an external SMTP provider is enabled;
     in development/debug mode, the token is returned in `data.dev_reset_token`.
     """
-    user = db.query(User).filter(User.email == data.email.lower()).first()
+    normalized_email = data.email.lower()
+    enforce_auth_rate_limit(
+        db,
+        request=request,
+        scope="forgot_password",
+        max_attempts=settings.AUTH_RATE_LIMIT_SENSITIVE_MAX,
+        window_seconds=settings.AUTH_RATE_LIMIT_SENSITIVE_WINDOW_SECONDS,
+        account_identifier=normalized_email,
+    )
+    user = db.query(User).filter(User.email == normalized_email).first()
     dev_reset_token: Optional[str] = None
     email_delivery_mode = "disabled_no_smtp"
 
@@ -394,9 +464,18 @@ def forgot_password(
 @router.post("/reset-password")
 def reset_password(
     data: ResetPasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """Reset user password only after validating the signed reset token and matching email/subject."""
+    enforce_auth_rate_limit(
+        db,
+        request=request,
+        scope="reset_password",
+        max_attempts=settings.AUTH_RATE_LIMIT_SENSITIVE_MAX,
+        window_seconds=settings.AUTH_RATE_LIMIT_SENSITIVE_WINDOW_SECONDS,
+        account_identifier=data.email.lower(),
+    )
     payload = decode_password_reset_token(data.token)
     if not payload or not payload.get("sub") or not payload.get("email"):
         raise HTTPException(

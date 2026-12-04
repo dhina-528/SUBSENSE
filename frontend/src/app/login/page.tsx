@@ -53,7 +53,7 @@ export default function LoginPage() {
 
       if (mode === 'register') {
         if (!policyCheck.isValid) {
-          setError('Password must be >8 characters with uppercase, lowercase, and special character.');
+          setError('Password must be >8 characters with uppercase, lowercase, number (0-9), and special character.');
           return;
         }
         await registerCustomer({
@@ -92,7 +92,7 @@ export default function LoginPage() {
 
       if (mode === 'reset') {
         if (!policyCheck.isValid) {
-          setError('New password must be >8 characters with uppercase, lowercase, and special character.');
+          setError('New password must be >8 characters with uppercase, lowercase, number (0-9), and special character.');
           return;
         }
         const res = await apiRequest<{ message: string }>('/auth/reset-password', {
@@ -340,6 +340,14 @@ export default function LoginPage() {
                     <XCircle className="w-3 h-3 text-crimson" />
                   )}
                   Lowercase (a-z)
+                </span>
+                <span className="flex items-center gap-1">
+                  {policyCheck.hasNumber ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                  ) : (
+                    <XCircle className="w-3 h-3 text-crimson" />
+                  )}
+                  Number (0-9)
                 </span>
                 <span className="flex items-center gap-1">
                   {policyCheck.hasSpecialChar ? (

@@ -60,3 +60,16 @@ class ProductResponse(ProductBase):
     variants: List[ProductVariantResponse] = []
 
     model_config = {"from_attributes": True}
+
+
+class PublicProductResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    type: str
+    sales_price: Decimal
+    is_active: bool
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    variants: List[ProductVariantResponse] = []
+
+    model_config = {"from_attributes": True}

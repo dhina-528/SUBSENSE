@@ -1,5 +1,5 @@
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user, require_roles
@@ -13,6 +13,7 @@ from app.schemas.product import (
     ProductVariantCreate,
     ProductVariantResponse,
     ProductVariantUpdate,
+    PublicProductResponse,
 )
 from app.services.audit_service import log_audit
 
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/products", tags=["Products & Variants"])
 ALLOWED_PRODUCT_TYPES = {"SERVICE", "SOFTWARE", "CONSUMABLE"}
 
 
-@router.get("", response_model=List[ProductResponse])
+@router.get("", response_model=Union[List[ProductResponse], List[PublicProductResponse]])
 def list_products(
     search: Optional[str] = Query(default=None),
     product_type: Optional[str] = Query(default=None),
@@ -29,15 +30,22 @@ def list_products(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    is_customer = current_user.role.upper() == "CUSTOMER"
     query = db.query(Product)
-    if not include_inactive:
+    if is_customer or not include_inactive:
         query = query.filter(Product.is_active.is_(True))
     if product_type and product_type.upper() != "ALL":
         query = query.filter(Product.type == product_type.upper())
     if search:
         pattern = f"%{search.strip()}%"
-        query = query.filter((Product.name.ilike(pattern)) | (Product.notes.ilike(pattern)))
-    return query.order_by(Product.created_at.desc()).all()
+        if is_customer:
+            query = query.filter(Product.name.ilike(pattern))
+        else:
+            query = query.filter((Product.name.ilike(pattern)) | (Product.notes.ilike(pattern)))
+    products = query.order_by(Product.created_at.desc()).all()
+    if is_customer:
+        return [PublicProductResponse.model_validate(p) for p in products]
+    return products
 
 
 @router.post("", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
@@ -95,7 +103,7 @@ def create_product(
     return product
 
 
-@router.get("/{product_id}", response_model=ProductResponse)
+@router.get("/{product_id}", response_model=Union[ProductResponse, PublicProductResponse])
 def get_product(
     product_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
@@ -104,6 +112,10 @@ def get_product(
     product = db.query(Product).filter(Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    if current_user.role.upper() == "CUSTOMER":
+        if not product.is_active:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+        return PublicProductResponse.model_validate(product)
     return product
 
 

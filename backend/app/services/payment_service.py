@@ -41,8 +41,15 @@ def generate_payment_number(db: Session) -> str:
     return f"{prefix}{max_seq + 1:04d}"
 
 
+def _get_invoice_for_update(db: Session, invoice_id: uuid.UUID) -> Optional[Invoice]:
+    query = db.query(Invoice).filter(Invoice.id == invoice_id)
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        query = query.with_for_update()
+    return query.first()
+
+
 def _validate_payable_invoice(db: Session, invoice_id: uuid.UUID, amount: Optional[Decimal] = None) -> Invoice:
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = _get_invoice_for_update(db, invoice_id)
     if not invoice:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -106,12 +113,20 @@ def reconcile_gateway_payment(
             detail="Invoice is already fully paid",
         )
 
+    locked_invoice = _get_invoice_for_update(db, invoice.id) or invoice
+    invoice = locked_invoice
+
     outstanding = (invoice.total_amount - invoice.paid_amount).quantize(Decimal("0.01"))
     settled_amount = min(amount.quantize(Decimal("0.01")), outstanding)
     if settled_amount <= Decimal("0.00"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invoice has no outstanding payable balance.",
+        )
+    if (invoice.paid_amount + settled_amount).quantize(Decimal("0.01")) > invoice.total_amount:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invoice settlement would exceed invoice total.",
         )
 
     payment = Payment(
@@ -377,7 +392,7 @@ def process_gateway_webhook(
             inv_uuid = None
 
         if inv_uuid:
-            invoice = db.query(Invoice).filter(Invoice.id == inv_uuid).first()
+            invoice = _get_invoice_for_update(db, inv_uuid)
             if invoice and invoice.status == "CONFIRMED":
                 outstanding = (invoice.total_amount - invoice.paid_amount).quantize(Decimal("0.01"))
                 amount_to_apply = event.amount_paid if event.amount_paid is not None else outstanding
@@ -393,7 +408,18 @@ def process_gateway_webhook(
                     note=f"Webhook verified settlement ({event.event_type})",
                 )
                 settled_payment_number = payment.payment_number
-                db.commit()
+                try:
+                    db.commit()
+                except IntegrityError:
+                    db.rollback()
+                    if db.query(PaymentWebhookEvent).filter(PaymentWebhookEvent.event_id == event.event_id).first():
+                        return {
+                            "received": True,
+                            "deduplicated": True,
+                            "event_id": event.event_id,
+                            "event_type": event.event_type,
+                        }
+                    raise
                 return {
                     "received": True,
                     "deduplicated": False,
@@ -435,7 +461,18 @@ def process_gateway_webhook(
                     entity_id=str(invoice.id),
                 )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if db.query(PaymentWebhookEvent).filter(PaymentWebhookEvent.event_id == event.event_id).first():
+            return {
+                "received": True,
+                "deduplicated": True,
+                "event_id": event.event_id,
+                "event_type": event.event_type,
+            }
+        raise
     return {
         "received": True,
         "deduplicated": False,

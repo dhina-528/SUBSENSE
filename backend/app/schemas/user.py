@@ -16,6 +16,7 @@ class UserRegister(UserBase):
     company_name: Optional[str] = None
     billing_address: Optional[str] = None
     phone: Optional[str] = None
+    invite_token: Optional[str] = None
 
     @field_validator("password")
     @classmethod
