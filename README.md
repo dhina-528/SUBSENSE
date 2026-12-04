@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="frontend/public/logo/subsense-logo.png" alt="SUBSENSE Brand Logo" width="340" />
+<img src="frontend/public/logo/subsense-logo.png" alt="SUBSENSE Logo" width="320" />
 
 # SUBSENSE
 
 ### *Turn Every Subscription Into Intelligent Revenue.*
 
-**Enterprise B2B Subscription Management, Recurring Billing & Revenue Intelligence Platform**
+**Enterprise B2B Subscription Management, Recurring Billing & Deterministic Revenue Intelligence**
 
 <br />
 
@@ -14,317 +14,421 @@
 [![React](https://img.shields.io/badge/React-19.1-541415?style=for-the-badge&logo=react&logoColor=F5F1ED)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-352C29?style=for-the-badge&logo=typescript&logoColor=F5F1ED)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-D93645?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Recharts](https://img.shields.io/badge/Recharts-3.10-541415?style=for-the-badge)](https://recharts.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-352C29?style=for-the-badge&logo=fastapi&logoColor=F5F1ED)](https://fastapi.tiangolo.com/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy_+_Alembic-541415?style=for-the-badge)](https://www.sqlalchemy.org/)
+[![Python](https://img.shields.io/badge/Python-3.13-541415?style=for-the-badge&logo=python&logoColor=F5F1ED)](https://www.python.org/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy_2.0_+_Alembic-352C29?style=for-the-badge)](https://www.sqlalchemy.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-Target-541415?style=for-the-badge&logo=postgresql&logoColor=F5F1ED)](https://www.postgresql.org/)
 
 <br />
 
-[Overview](#-1-executive-overview) •
-[Brand System](#-2-editorial-brand-system) •
-[Capabilities](#-3-platform-capabilities) •
-[Architecture](#-4-system-architecture) •
-[Route Atlas](#-5-application-route-atlas-18-routes) •
-[Quick Start](#-6-quick-start) •
-[Testing](#-7-verification--test-suite) •
-[Roadmap](#-9-engineering-roadmap)
+[Product Story](#1-product-story) ·
+[Platform Overview](#2-visual-platform-overview) ·
+[Architecture](#3-architecture-and-tech-stack) ·
+[Route Atlas](#4-application-route-atlas) ·
+[Quick Start](#5-quick-start-windows-powershell) ·
+[Testing](#6-testing-and-verification) ·
+[Security](#7-security-and-production-readiness) ·
+[Roadmap](#8-engineering-roadmap) ·
+[Docs](#9-engineering-documentation)
+
+<br />
+
+<sub>Built by <strong>Team SENTINELS</strong> · KGiSL Institute of Technology · Academic Year 2026–2027</sub>
 
 </div>
 
 ---
 
-> **Built by Team SENTINELS — KGiSL Institute of Technology (AY 2026–2027)**
->
-> SUBSENSE eliminates manual spreadsheet chaos, missed contract renewals, billing discrepancies, and blind revenue forecasting by unifying subscription lifecycles, idempotent invoicing, simulated payment settlement, RBAC governance, and deterministic revenue intelligence into one full-stack editorial workspace.
+## 1. Product Story
 
----
+B2B subscription businesses—including **SaaS providers**, **IT Managed Service Providers (MSPs)**, **cloud agencies**, and **growing SMEs**—often outgrow spreadsheets long before they adopt enterprise ERP suites. Without a unified recurring-revenue system, finance and operations teams lose visibility into contract renewals, generate duplicate or mispriced invoices, reconcile payments manually, and miss early churn signals.
 
-## 🎯 1. Executive Overview
+**SUBSENSE** unifies the complete B2B subscription lifecycle in a single full-stack platform: from customer onboarding and multi-line quotations to automated recurring billing, dual-mode payment settlement, role-governed portals, and deterministic revenue intelligence.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🔴 The Recurring-Revenue Bottleneck
-- Fragmented customer & tier spreadsheets
-- Missed contract renewal & follow-up windows
-- Duplicate recurring invoices & manual tax errors
-- Disconnected receivable & multi-rail payment ledgers
-- Zero forward-looking churn or billing anomaly visibility
-
-</td>
-<td width="50%" valign="top">
-
-### 🟢 The SUBSENSE Full-Stack Operating Model
-- Unified **18-route** Next.js 15 App Router frontend wired to **FastAPI**
-- **68 OpenAPI paths** across 14 backend routers under `/api/v1`
-- JWT access/refresh revocation + single-use reset tokens + **RBAC** (`ADMIN`, `STAFF`, `CUSTOMER` IDOR isolation)
-- Dual-mode payment gateway (`RazorpayPaymentProvider` INR Checkout + HMAC webhooks & explicit `DEMO` simulation mode, plus optional Stripe adapter) + configurable SMTP email dispatch
-- **SQLAlchemy + Alembic** migrations (`c9d4e2a17b30`) supporting SQLite (dev) & pooled PostgreSQL (production)
-
-</td>
-</tr>
-</table>
-
-| Project Attribute | Details |
+| The Recurring-Revenue Bottleneck | The SUBSENSE Operating Model |
 | :--- | :--- |
-| **Product** | **SUBSENSE** — *Turn Every Subscription Into Intelligent Revenue.* |
-| **Target Domain** | B2B SaaS, IT Managed Service Providers (MSPs), Cloud Agencies & SMEs |
-| **Engineering Team** | **Team SENTINELS** — KGiSL Institute of Technology (`2026–2027`) |
-| **Specs & Runbooks** | [Architecture](docs/architecture.md) · [API Contracts](docs/api-contracts.md) · [Database Schema](docs/database-schema.md) · [RBAC Matrix](docs/user-roles.md) · [Deployment & Ops](docs/deployment-and-operations.md) |
+| Fragmented customer, plan, and pricing spreadsheets | Unified **18-route** Next.js workspace backed by **72 OpenAPI paths** across **14 FastAPI routers** |
+| Missed contract renewals and manual follow-ups | Automated **7 / 3 / 1-day** renewal reminder scheduling and early-renewal workflows |
+| Duplicate billing runs and manual tax/discount math | Idempotent cycle billing engine with compound regional taxes and validated promotional rules |
+| Disconnected receivable ledgers and unverified callbacks | Dual-mode gateway (**Razorpay** INR Checkout + HMAC webhooks and explicit **DEMO** simulation mode) |
+| Zero forward-looking churn or anomaly visibility | Deterministic **Health Score**, **Renewal Risk Radar**, **Invoice Anomalies**, and **Finance Assistant** |
 
----
-
-## 🎨 2. Editorial Brand System
-
-SUBSENSE uses a warm, eye-fatigue-reducing editorial palette defined in [`frontend/src/app/globals.css`](frontend/src/app/globals.css):
-
-<div align="center">
+<details>
+<summary><strong>Editorial Brand Palette Reference</strong></summary>
 
 | Swatch | Token | Hex | Role in Interface |
 | :---: | :--- | :---: | :--- |
-| ![Dark Espresso](https://img.shields.io/badge/-%23352C29-352C29?style=flat-square) | **Dark Espresso** | `#352C29` | Primary sidebar (`#27201E`), headings, high-contrast ink |
-| ![Warm Stone Grey](https://img.shields.io/badge/-%239D9695-9D9695?style=flat-square) | **Warm Stone Grey** | `#9D9695` | Captions, metadata labels, neutral axis ticks |
-| ![Deep Burgundy](https://img.shields.io/badge/-%23541415-541415?style=flat-square) | **Deep Burgundy** | `#541415` | Active navigation highlights, executive badges |
-| ![Crimson Red](https://img.shields.io/badge/-%23D93645-D93645?style=flat-square) | **Crimson Red** | `#D93645` | Primary action triggers, MRR curve, high-risk alerts |
-| ![Soft Blush](https://img.shields.io/badge/-%23E8DAD5-E8DAD5?style=flat-square) | **Soft Blush** | `#E8DAD5` | Editorial borders, subtle dividers, chart gridlines |
-| ![Warm Ivory](https://img.shields.io/badge/-%23F5F1ED-F5F1ED?style=flat-square) | **Warm Ivory** | `#F5F1ED` | Workspace canvas & `.editorial-card` (`#EDE6DF`) |
-
-</div>
-
----
-
-## 🧩 3. Platform Capabilities
-
-### 3.1 Commercial & Subscription Operations
-| Module | Verified Full-Stack Capabilities | Status |
-| :--- | :--- | :---: |
-| **Executive Dashboard & Portal** | Period-synced KPIs (`30d`/`quarter`/`year`/`all`), Recharts MRR & growth charts, product breakdown, KPI drill-down, CSV export, and scoped Customer Portal (`/dashboard/portal`) | 🟢 Live API |
-| **Customers Directory** | Create/edit B2B customers, Admin delete, search, active/inactive filtering, and live MRR/contract counts | 🟢 Live API |
-| **Products & Variants** | `SOFTWARE`/`SERVICE`/`CONSUMABLE` catalog CRUD, margin calculation, nested variant SKU management | 🟢 Live API |
-| **Subscription Plans** | `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` plans, minimum quantity, pause/auto-close/early-renewal rules | 🟢 Live API |
-| **Quotations & Proposals** | Multi-line proposal builder, live tax/discount/total preview, `Send`, `Reject`, and one-click `Convert` to Subscription | 🟢 Live API |
-| **Subscriptions Ledger** | Contract creation, full state transitions (`DRAFT`/`QUOTATION`/`CONFIRMED`/`ACTIVE`/`PAUSED`/`CLOSED`), early renewal, and audit history | 🟢 Live API |
-
-### 3.2 Finance, Billing & Governance
-| Module | Verified Full-Stack Capabilities | Status |
-| :--- | :--- | :---: |
-| **Invoices & Billing Engine** | Manual draft invoices, idempotent `/invoices/generate-billing-run`, draft confirm/cancel, itemized inspector, CSV receipt export | 🟢 Live API |
-| **Payments & Gateway** | Dual-mode gateway abstraction (`RazorpayPaymentProvider` INR Orders API, Standard Checkout + HMAC verify, `X-Razorpay-Signature` webhooks & deduplication; plus explicit `DEMO` simulation mode and optional Stripe adapter) | 🟢 Test Mode Ready (`Razorpay` Test/Live requires dashboard keys) |
-| **Discounts & Taxes** | Admin-only `%`/fixed promotional codes with live `/discounts/validate/{code}` tester; simple & compound regional tax rules with calculator | 🟢 Live API |
-| **Smart Renewals & SMTP** | Upcoming renewal horizon, duplicate-safe 7/3/1-day reminder generation, SMTP dispatch (`email_service.py`), and early renewal execution | 🟢 Live API (SMTP needs external host) |
-| **Auth, Revocation & Settings** | JWT login/refresh rotation/logout revocation (`RevokedToken` + `token_version`), single-use reset tokens, and Admin RBAC management | 🟢 Live API |
-
-### 3.3 Deterministic Revenue Intelligence Suite
-| Module | Verified Full-Stack Capabilities | Status |
-| :--- | :--- | :---: |
-| **AI Finance Assistant** | Natural-language queries (`POST /intelligence/assistant`) backed by live MRR/ARR/overdue/risk ledger queries + retention discount recommendations | 🟢 Live Ledger |
-| **Renewal Risk Radar** | Risk scoring (`0–100`), contributing churn/friction signals, revenue-at-risk totals, and one-click reminder/renewal triggers | 🟢 Live Heuristics |
-| **Subscription Health** | Normalized composite health scoreboard (`0–100`), status/collection breakdown, and `HEALTHY`/`WATCH`/`AT_RISK` categorization | 🟢 Live Heuristics |
-| **Invoice Anomalies** | Automated scans for pricing spikes, past-due exposure, and abnormal invoice variance with direct ledger inspection links | 🟢 Live Heuristics |
-
----
-
-## 🏛️ 4. System Architecture
-
-### Full-Stack Request & Persistence Flow
-```mermaid
-flowchart LR
-    subgraph Client ["Frontend — Next.js 15.5 + React 19 + Tailwind v4"]
-        Router["App Router (18 Routes)"] --> Guard["RequireAuth + DashboardShell"]
-        Guard --> Pages["Dashboard, Commercial, Billing, Settings & Intelligence Views"]
-        Pages --> ApiClient["lib/api.ts (JWT Bearer + Auto Refresh) & lib/mappers.ts"]
-        Pages --> Utils["lib/calculator.ts, validation.ts, exportCsv.ts"]
-    end
-
-    subgraph API ["Backend — FastAPI (71 OpenAPI Paths under /api/v1)"]
-        Gateway["main.py + CORS + /health"]
-        Gateway --> CoreRouters["auth, customers, products, plans, taxes, discounts, notifications"]
-        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments/razorpay/webhooks, renewals, dashboard, intelligence"]
-        CoreRouters --> Services["services/ (audit, billing, dashboard, email, intelligence, payment_gateway/, payment, razorpay, quotation, renewal, subscription)"]
-        OpsRouters --> Services
-    end
-
-    subgraph Data ["Persistence — SQLAlchemy + Alembic (b4c2d19e8f10)"]
-        Services --> ORM["Relational ORM Models, RevokedTokens & WebhookEvents"]
-        ORM --> DB[("SQLite (Local Dev) / PostgreSQL 16 (Production)")]
-    end
-
-    ApiClient -->|"HTTP JSON + JWT"| Gateway
-```
-
-### Subscription & Billing State Machine
-```mermaid
-stateDiagram-v2
-    [*] --> Draft : Select customer, plan & lines
-    Draft --> Quotation : Quote sent to buyer
-    Draft --> Confirmed : Confirm order
-    Quotation --> Confirmed : Convert quote
-    Confirmed --> Active : Activate contract
-    Active --> Active : Cycle due → Idempotent Billing Run Invoice
-    Active --> Paused : Pause subscription (if allowed)
-    Paused --> Active : Resume subscription
-    Active --> Closed : Term closed or cancelled
-    Closed --> [*]
-```
-
----
-
-## 🗺️ 5. Application Route Atlas (18 Routes)
-
-<details open>
-<summary><strong>Explore all 18 verified Next.js App Router pages</strong></summary>
-
-| Route | Allowed Roles | Purpose & Live Endpoints |
-| :--- | :--- | :--- |
-| `/login` | Public | JWT Sign In, Customer Sign Up (`/auth/register`), Forgot Password (`/auth/forgot-password`), Reset Password (`/auth/reset-password`) |
-| `/` & `/dashboard` | All Signed-In | Executive KPIs, charts, renewals & intelligence (`ADMIN`/`STAFF` via `/dashboard/overview`) or scoped Customer Portal (`/dashboard/portal`) |
-| `/analytics` | `ADMIN`, `STAFF` | Period-selectable ARR, MRR, ARPA, LTV, Collection Rate & charts (`/dashboard/analytics`) |
-| `/customers` | `ADMIN`, `STAFF` | B2B customer CRUD, search, active/inactive filters & live subscription MRR (`/customers`) |
-| `/products` | `ADMIN`, `STAFF` | Product & variant SKU CRUD + gross margin summary (`/products`, `/products/{id}/variants`) |
-| `/plans` | `ADMIN`, `STAFF` | Billing frequency & contract policy CRUD (`/plans`) |
-| `/quotations` | `ADMIN`, `STAFF` | Multi-line quote builder, Send, Reject, and Convert to Subscription (`/quotations`) |
-| `/subscriptions` | All Signed-In | Lifecycle state transitions (`ADMIN`/`STAFF` Pause/Resume/Close), early renewal, and `from_status → to_status` audit history (`/subscriptions`) |
-| `/invoices` | All Signed-In | Automated `/invoices/generate-billing-run`, manual invoices, confirm/cancel, simulated pay, CSV receipt |
-| `/payments` | All Signed-In | Settled payment ledger and simulated payment recording (`/payments`) |
-| `/discounts` | `ADMIN` | Promotional code CRUD and live `/discounts/validate/{code}` eligibility check |
-| `/taxes` | `ADMIN` | Regional/compound tax rule CRUD and calculation preview (`/taxes`) |
-| `/settings` | All Signed-In | Session profile, password policy reference, and Admin RBAC staff provisioning (`/auth/users`, `/auth/register-staff`) |
-| `/intelligence/assistant` | `ADMIN`, `STAFF` | Grounded natural-language finance assistant & retention discount suggestions (`/intelligence/assistant`) |
-| `/intelligence/renewal-risk` | `ADMIN`, `STAFF` | Churn risk scores, signals, reminder queue, and early renewal execution (`/intelligence/renewal-risk`) |
-| `/intelligence/health-score` | `ADMIN`, `STAFF` | Multi-factor health scoreboard & score component breakdown (`/intelligence/health-score`) |
-| `/intelligence/invoice-anomalies` | `ADMIN`, `STAFF` | Heuristic invoice price spike, exposure & variance alerts (`/intelligence/invoice-anomalies`) |
+| ![#352C29](https://img.shields.io/badge/-%23352C29-352C29?style=flat-square) | **Dark Espresso** | `#352C29` | Primary dark surfaces, headings, high-contrast typography |
+| ![#541415](https://img.shields.io/badge/-%23541415-541415?style=flat-square) | **Deep Burgundy** | `#541415` | Active navigation states and executive highlights |
+| ![#D93645](https://img.shields.io/badge/-%23D93645-D93645?style=flat-square) | **Crimson Red** | `#D93645` | Primary action triggers, revenue curves, high-risk indicators |
+| ![#9D9695](https://img.shields.io/badge/-%239D9695-9D9695?style=flat-square) | **Warm Stone Grey** | `#9D9695` | Secondary captions, metadata labels, axis ticks |
+| ![#E8DAD5](https://img.shields.io/badge/-%23E8DAD5-E8DAD5?style=flat-square) | **Soft Blush** | `#E8DAD5` | Editorial card borders and subtle dividers |
+| ![#F5F1ED](https://img.shields.io/badge/-%23F5F1ED-F5F1ED?style=flat-square) | **Warm Ivory** | `#F5F1ED` | Primary workspace canvas |
 
 </details>
 
 ---
 
-## ⚡ 6. Quick Start
+## 2. Visual Platform Overview
+
+### A. Subscription Operations
+
+| Capability | Summary | Access |
+| :--- | :--- | :--- |
+| **Executive Dashboard & Portal** | Period-filtered KPIs (`30d`, `quarter`, `year`, `all`), MRR and subscription growth charts, product revenue breakdown, CSV export, and customer self-service `/dashboard/portal`. | `ADMIN`, `STAFF`, `CUSTOMER` (scoped) |
+| **Customer Directory** | B2B customer CRUD, search, active/inactive filtering, Admin-only activation/deactivation, and signed single-use portal invitations (`POST /customers/{id}/invite`). | `ADMIN`, `STAFF` |
+| **Products & Variants** | `SOFTWARE`, `SERVICE`, and `CONSUMABLE` catalog with nested variant SKUs; `CUSTOMER` responses omit internal `cost_price` and `notes`. | `ADMIN`, `STAFF`, `CUSTOMER` (public view) |
+| **Subscription Plans** | `DAILY`, `WEEKLY`, `MONTHLY`, and `YEARLY` billing frequencies with minimum quantity, pause, auto-close, and early-renewal policy controls. | `ADMIN`, `STAFF`, `CUSTOMER` (read) |
+| **Quotations** | Multi-line commercial proposal builder with live tax/discount totals, `Send`, `Reject`, and one-click `Convert` to Subscription. | `ADMIN`, `STAFF` |
+| **Subscriptions Ledger** | Contract lifecycle management (`DRAFT` → `QUOTATION` → `CONFIRMED` → `ACTIVE` / `PAUSED` → `CLOSED`), early renewal, and status audit history. | `ADMIN`, `STAFF`, `CUSTOMER` (own) |
+
+### B. Finance & Billing
+
+| Capability | Summary | Access |
+| :--- | :--- | :--- |
+| **Invoices & Billing Runs** | Draft invoice creation, idempotent `/invoices/generate-billing-run`, draft confirmation/cancellation, line-item inspection, and CSV receipt export. | `ADMIN`, `STAFF`, `CUSTOMER` (own) |
+| **Payments Ledger** | Unified settlement ledger supporting invoice reconciliation, over-settlement guards, and PostgreSQL row locking (`with_for_update`). | `ADMIN`, `STAFF`, `CUSTOMER` (own) |
+| **Razorpay Gateway** | Explicit `PAYMENT_PROVIDER=razorpay` INR Orders API, Checkout HMAC-SHA256 verification, and `X-Razorpay-Signature` webhooks with event deduplication; strictly isolated from `DEMO` mode. | `ADMIN`, `STAFF`, `CUSTOMER` (own) |
+| **Discounts** | `FIXED` and `PERCENTAGE` promotional rules (`ADMIN`-managed CRUD); enumeration restricted to `ADMIN`/`STAFF`, with `/discounts/validate/{code}` for checkout. | `ADMIN` (write), `STAFF` (list), `CUSTOMER` (validate) |
+| **Taxes** | Regional simple and compound tax rules with invoice calculation preview. | `ADMIN` (write), All (read) |
+| **Renewal Notifications** | Upcoming renewal horizon, duplicate-safe 7/3/1-day reminder generation, and configurable SMTP email dispatch (`email_service.py`). | `ADMIN`, `STAFF` |
+
+### C. Revenue Intelligence
+
+| Capability | Summary | Access |
+| :--- | :--- | :--- |
+| **AI Finance Assistant** | Deterministic natural-language query engine (`POST /intelligence/assistant`) for MRR/ARR, overdue balances, renewals, customer billing, and retention discount suggestions. | `ADMIN`, `STAFF` |
+| **Renewal Risk Radar** | Scores expiring and already-expired `ACTIVE`/`PAUSED` subscriptions (`0–100`), surfaces risk factors, estimates revenue at risk, and triggers reminders or renewals. | `ADMIN`, `STAFF` |
+| **Subscription Health Score** | Composite `0–100` scoreboard (`HEALTHY`, `WATCH`, `AT_RISK`) factoring payment reliability, overdue invoices, renewal tenure, and lifecycle state. | `ADMIN`, `STAFF` |
+| **Invoice Anomaly Detection** | Flags structural mismatches (`DISCOUNT_MISMATCH`, `TAX_ANOMALY`, `LINE_TOTAL_MISMATCH`) and leave-one-out finalized-invoice `PRICE_SPIKE` variance. | `ADMIN`, `STAFF` |
+
+### Product Screenshots (Pending Live Capture)
+
+> Genuine live-UI screenshots have not been captured into the repository yet. (Files currently in `frontend/public/images/` are UI design reference artwork, not live application captures.)
+
+To add verified screenshots later:
+1. Run the application locally via [Section 5](#5-quick-start-windows-powershell) and capture screenshots of `/dashboard`, `/subscriptions`, `/invoices`, and `/intelligence/renewal-risk`.
+2. Save PNG captures under `docs/screenshots/` (for example, `docs/screenshots/dashboard.png`).
+3. Embed them here using relative Markdown image syntax (`![SUBSENSE Dashboard](<relative-path-to-png>)`).
+
+---
+
+## 3. Architecture and Tech Stack
+
+### Technology Stack Breakdown
+
+#### Frontend (`frontend/package.json`)
+| Technology | Version | Role in SUBSENSE |
+| :--- | :---: | :--- |
+| **Next.js (App Router + Turbopack)** | `15.5.28` | Multi-route React framework, static/client rendering across 18 application routes, fast dev builds |
+| **React & React DOM** | `19.1.0` | Component UI architecture, context-driven auth/RBAC state (`AuthContext`), interactive forms and modals |
+| **TypeScript** | `^5` | End-to-end static type safety across API DTOs, domain models, mappers, and UI components |
+| **Tailwind CSS & `@tailwindcss/postcss`** | `^4` | Editorial design system (`#352C29`, `#541415`, `#D93645`, `#F5F1ED`), responsive layouts, utility styling |
+| **Recharts** | `^3.10.1` | Interactive MRR, revenue collection, subscription growth, and analytics visualizations |
+| **Lucide React** | `^1.66.0` | Consistent vector iconography across navigation, KPI cards, and status indicators |
+| **clsx & tailwind-merge** | `^2.1.1` / `^3.7.0` | Deterministic conditional class composition for reusable UI primitives |
+| **ESLint & `eslint-config-next`** | `^9` / `15.5.28` | Static linting and Next.js best-practice enforcement |
+
+#### Backend, Security & Persistence (`backend/requirements.txt`)
+| Technology | Version | Role in SUBSENSE |
+| :--- | :---: | :--- |
+| **Python** | `3.11+` *(verified `3.13`)* | Core backend runtime |
+| **FastAPI** | `>=0.115.0` | High-performance REST API framework powering 72 OpenAPI paths across 14 routers |
+| **Uvicorn** | `>=0.32.0` | ASGI server for local development and production container runtime |
+| **Pydantic & Pydantic Settings** | `>=2.9.0` / `>=2.5.0` | Request/response schema validation, environment configuration, and production startup guardrails |
+| **SQLAlchemy** | `>=2.0.35` | Relational ORM, transaction management, and PostgreSQL row locking (`with_for_update`) |
+| **Alembic** | `>=1.13.3` | Versioned database schema migrations (`a97e8bba47b1` → `d1e5f3b28c41`) |
+| **SQLite / PostgreSQL 16 (`psycopg` & `psycopg2-binary`)** | `>=3.2.0` / `>=2.9.9` | Zero-config SQLite for local dev/testing; pooled PostgreSQL 16 for production deployments |
+| **PyJWT & `bcrypt` / `passlib[bcrypt]`** | `>=2.9.0` / `>=4.2.0` | Signed access, refresh, reset, and invite JWTs (`jti` + `token_version`) and salted password hashing |
+| **`python-dateutil` & `email-validator`** | `>=2.9.0` / `>=2.2.0` | Billing cycle date arithmetic (daily/weekly/monthly/yearly) and strict email validation |
+| **`pytest` & `httpx`** | `>=8.3.3` / `>=0.27.2` | Isolated automated API, RBAC, billing, webhook, and intelligence regression test suite |
+
+#### Gateways, Email & Deployment Infrastructure
+| Technology | Role in SUBSENSE |
+| :--- | :--- |
+| **Razorpay Gateway (`RazorpayPaymentProvider`)** | INR Orders API, Checkout HMAC-SHA256 verification, and `X-Razorpay-Signature` webhooks with event deduplication |
+| **Demo Mode & Optional Stripe Adapter** | Explicit `PAYMENT_PROVIDER=demo` local simulation (blocked in production) + optional Stripe checkout/webhook adapter |
+| **Python `smtplib` (STARTTLS / SSL)** | Configurable SMTP delivery for password resets, customer portal invitations, invoice receipts, and renewal reminders |
+| **Docker Compose & Nginx** | Multi-container orchestration (`docker-compose.yml`) and TLS reverse-proxy template (`deploy/nginx.conf.example`) |
+
+### System Request & Persistence Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client ["Frontend (Next.js 15.5 + React 19)"]
+        UI["18 App Router Pages"] --> AuthGuard["RequireAuth + AuthContext"]
+        AuthGuard --> ApiClient["lib/api.ts (JWT + Refresh)"]
+    end
+
+    subgraph API ["Backend (FastAPI — 72 OpenAPI Paths)"]
+        Main["main.py + CORS + /health"]
+        Main --> Routers["14 Routers under /api/v1"]
+        Routers --> Security["dependencies.py + rate_limit.py + security.py"]
+        Routers --> Services["Domain Services (Billing, Payments, Razorpay, Renewals, Intelligence, Email)"]
+    end
+
+    subgraph Data ["Persistence (SQLAlchemy 2.0 + Alembic d1e5f3b28c41)"]
+        Services --> Models["ORM Models, RevokedToken, AuthRateLimit & PaymentWebhookEvent"]
+        Models --> DB[("SQLite (Dev) / PostgreSQL 16 (Prod)")]
+    end
+
+    ApiClient -->|"HTTP JSON + Bearer JWT"| Main
+```
+
+### Subscription Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft : Create draft contract
+    Draft --> Quotation : Send proposal
+    Draft --> Confirmed : Confirm direct order
+    Quotation --> Confirmed : Convert accepted quote
+    Confirmed --> Active : Activate billing cycle
+    Active --> Active : Cycle due -> Idempotent Billing Run
+    Active --> Paused : Pause (if plan allows)
+    Paused --> Active : Resume billing
+    Active --> Closed : Close or cancel
+    Closed --> [*]
+```
+
+### Payment & Invoice Settlement Workflow
+
+```mermaid
+sequenceDiagram
+    actor User as Customer / Staff
+    participant FE as Next.js Frontend
+    participant API as FastAPI Payments API
+    participant RZP as Razorpay Gateway
+    participant DB as SQLAlchemy Ledger
+
+    User->>FE: Initiate invoice payment
+    alt PAYMENT_PROVIDER = razorpay
+        FE->>API: POST /payments/razorpay/order
+        API->>DB: Lock invoice & reuse/create PENDING order
+        API->>RZP: Create INR Order
+        RZP-->>API: order_id
+        API-->>FE: order_id + public key_id
+        User->>RZP: Complete Razorpay Checkout
+        FE->>API: POST /payments/razorpay/verify
+        API->>API: Verify HMAC-SHA256 signature
+        API->>RZP: Fetch authoritative payment status
+        API->>DB: Mark Payment COMPLETED & settle Invoice
+    else PAYMENT_PROVIDER = demo (dev only)
+        FE->>API: POST /payments (or /checkout-session + /verify)
+        API->>DB: Reconcile simulated payment & mark Invoice PAID
+    end
+    RZP->>API: POST /payments/webhooks/razorpay (X-Razorpay-Signature)
+    API->>DB: Deduplicate event_id & reconcile idempotently
+```
+
+---
+
+## 4. Application Route Atlas
+
+All **18** verified Next.js App Router pages under `frontend/src/app/`:
+
+### Authentication & Dashboard
+| Route | Allowed Roles | Purpose & Primary Endpoints |
+| :--- | :--- | :--- |
+| `/login` | Public | JWT Sign In, invite-aware Customer Sign Up (`/auth/register`), Forgot/Reset Password (`/auth/forgot-password`, `/auth/reset-password`) |
+| `/` & `/dashboard` | All Signed-In | Executive KPIs & charts (`/dashboard/overview` for `ADMIN`/`STAFF`) or scoped Customer Portal (`/dashboard/portal` for `CUSTOMER`) |
+| `/analytics` | `ADMIN`, `STAFF` | Period-selectable MRR, ARR, ARPA, LTV, Collection Rate & revenue breakdown (`/dashboard/analytics`) |
+
+### Commercial Operations
+| Route | Allowed Roles | Purpose & Primary Endpoints |
+| :--- | :--- | :--- |
+| `/customers` | `ADMIN`, `STAFF` | Customer directory CRUD, search, status filters, portal invitation dispatch (`/customers`, `/customers/{id}/invite`) |
+| `/products` | `ADMIN`, `STAFF` | Product & variant SKU CRUD + margin tracking (`/products`, `/products/{id}/variants`) |
+| `/plans` | `ADMIN`, `STAFF` | Billing frequency & contract policy CRUD (`/plans`) |
+| `/quotations` | `ADMIN`, `STAFF` | Multi-line proposal builder, Send, Reject, and Convert to Subscription (`/quotations`) |
+| `/subscriptions` | All Signed-In | Contract lifecycle transitions, early renewal, and status audit history (`/subscriptions`) |
+
+### Billing & Finance
+| Route | Allowed Roles | Purpose & Primary Endpoints |
+| :--- | :--- | :--- |
+| `/invoices` | All Signed-In | Idempotent billing runs (`/invoices/generate-billing-run`), manual drafts, confirm/cancel, checkout, CSV export |
+| `/payments` | All Signed-In | Payment ledger, Razorpay INR Checkout / `DEMO` settlement (`/payments`, `/payments/razorpay/*`) |
+| `/discounts` | `ADMIN` | Promotional code CRUD and live `/discounts/validate/{code}` check |
+| `/taxes` | `ADMIN` | Simple & compound regional tax rules (`/taxes`) |
+
+### Revenue Intelligence
+| Route | Allowed Roles | Purpose & Primary Endpoints |
+| :--- | :--- | :--- |
+| `/intelligence/assistant` | `ADMIN`, `STAFF` | Natural-language finance assistant & retention discount recommendations (`/intelligence/assistant`) |
+| `/intelligence/renewal-risk` | `ADMIN`, `STAFF` | Churn risk radar (`0–100`), revenue at risk, reminder dispatch & early renewals (`/intelligence/renewal-risk`) |
+| `/intelligence/health-score` | `ADMIN`, `STAFF` | Multi-factor subscription health scoreboard (`/intelligence/health-score`) |
+| `/intelligence/invoice-anomalies` | `ADMIN`, `STAFF` | Structural mismatch & `PRICE_SPIKE` invoice anomaly alerts (`/intelligence/invoice-anomalies`) |
+
+### Administration
+| Route | Allowed Roles | Purpose & Primary Endpoints |
+| :--- | :--- | :--- |
+| `/settings` | All Signed-In | Active user profile, password policy reference, and Admin staff provisioning (`/auth/users`, `/auth/register-staff`) |
+
+---
+
+## 5. Quick Start (Windows PowerShell)
 
 ### Prerequisites
-- **Node.js** `18.18+` (verified on Node `24.13.1`) & **npm**
 - **Python** `3.11+` (verified on Python `3.13`)
+- **Node.js** `18.18+` (verified on Node `24.13.1`) & **npm**
 - **Git**
 
-### 1️⃣ Configure Environment Templates
-- Copy [`backend/.env.example`](backend/.env.example) to `backend/.env` (`DATABASE_URL`, strong 32+ char `SECRET_KEY`, `CORS_ORIGINS`, `DEBUG`, `ENVIRONMENT`).
-- Copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env.local` (`NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`).
+### Database Safety Notice
 
-### 2️⃣ Migrate, Seed & Start the FastAPI Backend (`http://localhost:8000/docs`)
+> **Important:** `alembic upgrade head` modifies schema and `python -m app.db.seed` writes sample rows to whichever database `DATABASE_URL` points to. Always point local development at an isolated database (such as `sqlite:///./subsense_local.db` or a `%TEMP%` SQLite file)—never run development migrations or seed commands against a valuable or production database without taking a backup first.
+
+### 1. Configure Environment Files
+
+Copy the sanitized templates without committing real secrets:
+
+```powershell
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env.local
+```
+
+Review `backend/.env` and set a strong `SECRET_KEY` (32+ characters) for local use. Leave `PAYMENT_PROVIDER=demo` and `EMAIL_ENABLED=False` for offline development.
+
+### 2. Setup, Migrate, Seed & Start the Backend
+
 ```powershell
 cd backend
 
-python -m venv venv
-.\venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-$env:DATABASE_URL="sqlite:///./subsense_local.db"
+# Point to a dedicated local SQLite database
+$env:DATABASE_URL = "sqlite:///./subsense_local.db"
+
+# Apply Alembic migrations (creates/updates tables in subsense_local.db)
 python -m alembic upgrade head
+
+# Optional: load development-only demo data into subsense_local.db
 python -m app.db.seed
+
+# Start FastAPI on port 8000
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-### 3️⃣ Start the Next.js Frontend (`http://localhost:3000`)
-```powershell
-cd ..\frontend
+Local API & interactive OpenAPI documentation:
+- **API Base:** `http://127.0.0.1:8000/api/v1`
+- **Health Check:** `http://127.0.0.1:8000/health`
+- **Swagger Docs:** `http://127.0.0.1:8000/docs`
 
+### 3. Install & Start the Frontend
+
+Open a second PowerShell terminal:
+
+```powershell
+cd frontend
 npm install
 npm run dev
 ```
 
-> **Seeded Development Accounts (`python -m app.db.seed`):**
-> - **Admin:** `admin@subsense.io` / `Admin@Subsense123` (or `ADMIN_DEFAULT_PASSWORD` from `backend/.env`)
-> - **Staff:** `staff@subsense.io` / `Staff@Subsense123`
-> - **Customer:** `customer@apexlogistics.com` / `Client@Subsense123`
+Frontend URLs:
+- **App:** `http://localhost:3000`
+- **Login:** `http://localhost:3000/login`
+
+### Development-Only Seed Accounts
+
+When `python -m app.db.seed` is executed in `ENVIRONMENT=development` (blocked in production), it provisions three **development-only** accounts:
+
+| Role | Email | Development Password |
+| :--- | :--- | :--- |
+| `ADMIN` | `admin@subsense.io` | `ADMIN_DEFAULT_PASSWORD` from `backend/.env` |
+| `STAFF` | `staff@subsense.io` | `Staff@Subsense123` |
+| `CUSTOMER` | `customer@apexlogistics.com` | `Client@Subsense123` |
 
 ---
 
-## 🧪 7. Verification & Test Suite
+## 6. Testing and Verification
+
+All automated suites below were executed against the current codebase using isolated temporary SQLite databases (`tmp_path`):
 
 | Suite | Command | Verified Result |
 | :--- | :--- | :--- |
-| **Backend Pytest** | `cd backend; python -m pytest -v` | **33/33 passed** (8 auth/RBAC/revocation/CORS/SMTP/seed guardrails, 2 billing/intelligence, 2 SMTP STARTTLS/SSL/Razorpay email, 2 lifecycle, 3 PostgreSQL DDL/constraints/rollback, 1 Stripe webhook, 15 Razorpay gateway/HMAC/webhook/rollback/DEMO isolation specs) |
-| **Frontend TypeScript** | `cd frontend; npx tsc --noEmit` | **Passed (0 errors)** |
-| **Frontend ESLint** | `cd frontend; npm run lint` | **Passed (0 errors)** |
-| **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **6/6 passed** (`> 8`-char policy, RBAC guards, billing calculator, CSV injection sanitization, INR/paise formatting, production login seed-strip guard) |
-| **Production Build** | `cd frontend; npm run build` | **Passed** (`22/22` Next.js static pages) |
+| **Backend Pytest** | `cd backend; python -m pytest -q` | **39 passed** (0 failed) — auth/RBAC/revocation, Phase 7A security/invite/rate-limit/intelligence regressions, SMTP STARTTLS/SSL mocks, Razorpay HMAC/webhook/rollback, Stripe webhook, PostgreSQL DDL/constraint checks |
+| **Frontend TypeScript** | `cd frontend; npx tsc --noEmit` | **Passed** (`0` errors) |
+| **Frontend ESLint** | `cd frontend; npm run lint` | **Passed** (`0` errors) |
+| **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **6 passed** (0 failed) — password policy, RBAC helpers, billing calculator, CSV formula neutralization, INR/paise formatting, production login guard |
+| **Production Build** | `cd frontend; npm run build` | **Passed** (`22/22` static Next.js pages) |
 
 ---
 
-## 📂 8. Repository Architecture
+## 7. Security and Production Readiness
+
+### Implemented Security Controls
+- **JWT & Token Revocation:** Access, refresh, password-reset, and customer-invite tokens carry unique `jti` and `token_version` claims; logout and refresh rotation persist revocations in `RevokedToken` (`dependencies.py`, `security.py`).
+- **Role-Based Access Control & Tenant Isolation:** `ADMIN`, `STAFF`, and `CUSTOMER` permissions are enforced server-side. `CUSTOMER` users are scoped strictly to their linked `Customer` record, receive `PublicProductResponse` (no `cost_price` or `notes`), and cannot enumerate `/discounts`. `STAFF` cannot activate/deactivate customers.
+- **Invite-Only Existing Customer Linking:** `/auth/register` never links a pre-existing `Customer` by email alone; it requires a signed, single-use `invite_token` dispatched via `POST /customers/{id}/invite`.
+- **Database-Backed Rate Limiting:** `AuthRateLimit` (`auth_rate_limits`) throttles `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`, and public payment webhook endpoints across workers.
+- **Password Complexity Parity:** Both backend (`security.py`) and frontend (`validation.ts`) enforce `> 8` characters, uppercase, lowercase, numeric digit (`0–9`), and special character requirements (`bcrypt` hashing).
+- **Payment & Webhook Safety:** Razorpay checkout and webhooks verify HMAC-SHA256 signatures (`X-Razorpay-Signature`), lock invoices with PostgreSQL `with_for_update()` where applicable, guard against over-settlement, and deduplicate `PaymentWebhookEvent` records (`IntegrityError`-safe). `DEMO` mode is explicitly blocked when `ENVIRONMENT=production` or `PAYMENT_PROVIDER=razorpay`.
+- **Production Startup Guardrails:** `Settings` in `backend/app/core/config.py` rejects startup in `ENVIRONMENT=production` if `SECRET_KEY` is weak/default, `DEBUG=True`, `CORS_ORIGINS="*"`, `EMAIL_ENABLED=True` without `SMTP_HOST`, or `PAYMENT_PROVIDER=razorpay`/`stripe` without required credentials.
+
+### Readiness Matrix
+
+| Capability Area | Verification Status | External Requirements for Live Production |
+| :--- | :--- | :--- |
+| **Core App, Auth, RBAC, Billing & Intelligence** | Implemented & verified via `39` backend + `6` frontend automated tests | Production hosting + TLS reverse proxy (`deploy/nginx.conf.example`) |
+| **PostgreSQL 16 Compatibility** | SQLAlchemy pooling, URL normalization, offline DDL & migration tests verified | Live PostgreSQL 16 server (`DATABASE_URL`) and running `alembic upgrade head` |
+| **SMTP Email Delivery** | STARTTLS/SSL dispatch, reset, invite & receipt workflows verified with mocks | Valid SMTP host, port, and sender credentials (`EMAIL_ENABLED=True`) |
+| **Razorpay Payment Gateway** | Order creation, HMAC verify & webhook idempotency verified in offline/mocked tests | Razorpay Sandbox/Live `KEY_ID`, `KEY_SECRET`, and `WEBHOOK_SECRET` |
+
+---
+
+## 8. Engineering Roadmap
+
+| Phase | Milestone | Status |
+| :---: | :--- | :--- |
+| **Phase 1** | Foundation & Editorial Design System | **Complete** |
+| **Phase 2** | Core Management UI & Interactive Dashboard (18 Routes) | **Complete** |
+| **Phase 3** | Automated Recurring Billing & Renewal Engine | **Complete** |
+| **Phase 4** | Deterministic Revenue Intelligence Suite | **Complete** |
+| **Phase 5** | FastAPI Integration, JWT Auth & Alembic Migrations | **Complete** |
+| **Phase 6** | Production Security, Email, PostgreSQL & Razorpay Gateway | **Implemented & Mock/Offline-Verified** *(external PostgreSQL, SMTP & Razorpay credentials required for live execution)* |
+| **Phase 7A** | Security Hardening, RBAC, Concurrency & Intelligence Fixes | **Complete** |
+| **Phase 7B–7E** | Commercial UX Polish, Bulk Operations, Advanced Analytics & Live Infra Staging | **Planned** |
+
+---
+
+## 9. Engineering Documentation
+
+- [System Architecture](docs/architecture.md)
+- [REST API Contracts](docs/api-contracts.md)
+- [Database Schema & Migrations](docs/database-schema.md)
+- [User Roles & RBAC Matrix](docs/user-roles.md)
+- [Deployment & Operations Runbook](docs/deployment-and-operations.md)
 
 <details>
-<summary><strong>Explore complete verified repository layout</strong></summary>
+<summary><strong>Repository Directory Overview</strong></summary>
 
 ```text
 SUBSENSE/
-├── deploy/
-│   └── nginx.conf.example          # HTTPS TLS termination & reverse proxy template
-├── docker-compose.yml              # PostgreSQL 16 + FastAPI Backend + Next.js Frontend stack
-├── docs/
-│   ├── api-contracts.md            # REST endpoint specifications
-│   ├── architecture.md             # System & billing engine design
-│   ├── database-schema.md          # Relational schema & DDL reference
-│   ├── deployment-and-operations.md# PostgreSQL backup/restore, SMTP, Razorpay/Stripe & rollback guide
-│   └── user-roles.md               # Admin / Staff / Customer RBAC matrix
+├── deploy/                      # Nginx TLS reverse-proxy configuration template
+├── docs/                        # Architecture, API contracts, schema, RBAC & ops guides
+├── docker-compose.yml           # PostgreSQL 16 + FastAPI + Next.js stack definition
 ├── frontend/
-│   ├── Dockerfile                  # Production multi-stage Next.js container build
-│   ├── .env.example                # Frontend API base URL template (opt-in tracked)
-│   ├── .gitignore                  # Ignores .env* while preserving !.env.example
-│   ├── tests/
-│   │   └── subsense.test.mjs       # Unit tests for validation, calculator & CSV sanitization
-│   ├── public/
-│   │   ├── images/                 # UI artwork & reference assets
-│   │   └── logo/                   # Official SUBSENSE logos (PNG & SVG)
-│   └── src/
-│       ├── app/                    # 18 App Router pages (including /login, /analytics, /intelligence/*)
-│       ├── components/
-│       │   ├── auth/               # RequireAuth RBAC route guard
-│       │   ├── dashboard/          # Charts, KPIs, ledger, renewals, risk, health, feed
-│       │   ├── layout/             # DashboardShell, Sidebar, Navbar, Notifications, Profile
-│       │   └── ui/                 # Button, Badge, StatusBadge, Modal, FeedbackBanner, PaginationControls
-│       ├── contexts/               # AuthContext (JWT session, login, register, logout, RBAC booleans)
-│       ├── lib/                    # api.ts, mappers.ts, calculator.ts, exportCsv.ts, formatters.ts, validation.ts
-│       └── types/                  # TypeScript domain definitions
+│   ├── src/
+│   │   ├── app/                 # 18 Next.js App Router pages
+│   │   ├── components/          # Auth guards, layout shell, dashboard & UI primitives
+│   │   ├── contexts/            # AuthContext session & RBAC state
+│   │   ├── lib/                 # API client, mappers, calculator, validation, CSV export
+│   │   └── types/               # TypeScript domain contracts
+│   └── tests/                   # Frontend unit tests (subsense.test.mjs)
 └── backend/
-    ├── Dockerfile                  # Production FastAPI container (alembic upgrade + uvicorn)
-    ├── .env.example                # Sanitized env template (DB, SMTP, Razorpay/Stripe, CORS, JWT)
-    ├── alembic.ini                 # Alembic migration configuration
-    ├── alembic/                    # Revisions a97e8bba47b1, b4c2d19e8f10, c9d4e2a17b30
-    ├── requirements.txt            # FastAPI, SQLAlchemy, psycopg/psycopg2, PyJWT, bcrypt, Alembic, pytest
-    ├── tests/                      # 33 pytest specs (auth/revocation, email STARTTLS/SSL, Razorpay + Stripe gateway, PostgreSQL DDL/constraints, billing, intelligence)
-    └── app/
-        ├── main.py                 # App lifespan, DB init, CORS, sanitized /health, 14 API routers
-        ├── core/                   # config.py (prod validator), dependencies.py (revocation), security.py (JTI/TV)
-        ├── db/                     # database.py (PG pool + URL norm), base.py, seed.py
-        ├── models/                 # SQLAlchemy ORM models (incl. RevokedToken, PaymentWebhookEvent, Payment customer/currency)
-        ├── routers/                # 14 FastAPI routers (71 OpenAPI path entries)
-        ├── schemas/                # Pydantic v2 request/response schemas
-        └── services/               # audit, billing, dashboard, email, intelligence, payment_gateway/, payment, razorpay, quotation, renewal, subscription
+    ├── alembic/versions/        # Migrations: a97e8bba47b1 -> b4c2d19e8f10 -> c9d4e2a17b30 -> d1e5f3b28c41
+    ├── app/
+    │   ├── core/                # Config, JWT security, RBAC dependencies, DB rate limiter
+    │   ├── db/                  # SQLAlchemy engine/session, base registry, dev seed script
+    │   ├── models/              # Relational ORM models
+    │   ├── routers/             # 14 FastAPI routers (72 OpenAPI paths)
+    │   ├── schemas/             # Pydantic v2 request/response contracts
+    │   └── services/            # Billing, payments, Razorpay, renewals, intelligence, email, audit
+    └── tests/                   # 39 pytest specs using isolated temporary SQLite databases
 ```
 
 </details>
-
----
-
-## 🚀 9. Engineering Roadmap & Deployment Status
-
-| Phase | Milestone | Current Status |
-| :---: | :--- | :--- |
-| **Phase 1** | **Foundation & Editorial Design System** | `██████████` **Complete** — Next.js 15.5, Tailwind v4 palette, layouts & `docs/` specs |
-| **Phase 2** | **Core Management UI & Interactive Dashboard** | `██████████` **Complete** — All 18 routes built with charts, drill-downs & safe CSV export |
-| **Phase 3** | **Automated Recurring Billing & Renewal Engine** | `██████████` **Complete** — Idempotent cycle billing, reminders, pause/resume & early renewal |
-| **Phase 4** | **Deterministic Revenue Intelligence Suite** | `██████████` **Complete** — Assistant, renewal risk, health scoreboard & invoice anomaly APIs wired |
-| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 71 OpenAPI paths, Alembic (`c9d4e2a17b30`), RBAC, token revocation & IDOR isolation |
-| **Phase 6** | **Production Security, Email, PostgreSQL & Razorpay Gateway** | `█████████░` **Implemented & Mock/Offline-Verified / External Services Required for Live Mode** — Single-use reset tokens, access/refresh revocation & ownership check, CORS/SMTP/SECRET_KEY/seed guardrails, PostgreSQL pooling/URL normalization/offline DDL/constraints (`c9d4e2a17b30`), mocked SMTP STARTTLS/SSL + INR receipt emails, full Razorpay Test Mode architecture (`DEMO`/`RAZORPAY` isolation), Docker Compose & Nginx config verified (`33/33` pytest + `6/6` frontend tests); live external execution requires PostgreSQL server + driver, SMTP credentials, and Razorpay dashboard keys |
-
----
-
-## 🛡️ Security, RBAC & Production Architecture Notes
-- **Password Policy, Hashing & Token Revocation:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character validation (`bcrypt`), unique JWT `jti` + `token_version`, `RevokedToken` logout (with caller ownership verification) & refresh-rotation tracking, and single-use password reset tokens across [`security.py`](backend/app/core/security.py), [`dependencies.py`](backend/app/core/dependencies.py), and [`validation.ts`](frontend/src/lib/validation.ts).
-- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, products, plans, taxes, and discounts; `STAFF` operates customers, quotes, subscriptions, billing, renewals, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, Razorpay/DEMO checkout, and close actions.
-- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY`, `DEBUG=True`, wildcard `CORS_ORIGINS="*"`, `EMAIL_ENABLED=True` with empty `SMTP_HOST`, `PAYMENT_PROVIDER=razorpay` without `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`/`RAZORPAY_WEBHOOK_SECRET`, or `PAYMENT_PROVIDER=stripe` without secrets; `dev_reset_token` is never returned in production; `/login` quick-fill credentials strip under `NODE_ENV=production`; `seed.py` CLI refuses production execution; `/health` sanitizes DB errors.
-- **Dual-Mode Gateway (`DEMO` & `RAZORPAY`) & SMTP Setup:** [`payment_gateway/`](backend/app/services/payment_gateway/) explicitly separates Razorpay REST INR Orders + Checkout HMAC-SHA256 verification + `X-Razorpay-Signature` webhooks from dev-only `DEMO` settlements (and never falls back silently from a failed Razorpay attempt to simulated success); [`email_service.py`](backend/app/services/email_service.py) supports configurable STARTTLS/SSL SMTP delivery. Live Razorpay Test Mode verification requires configuring real Razorpay Sandbox keys in `backend/.env` (`docs/deployment-and-operations.md`).
 
 ---
 
@@ -332,7 +436,5 @@ SUBSENSE/
 
 ### Developed by **Team SENTINELS**
 **KGiSL Institute of Technology** · *Department of Computer Science & Engineering / IT* · **Academic Year 2026–2027**
-
-*Academic Project License — All rights reserved by Team SENTINELS.*
 
 </div>
