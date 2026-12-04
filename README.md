@@ -6,17 +6,17 @@
 
 ### *Turn Every Subscription Into Intelligent Revenue.*
 
-**Enterprise Subscription Operations, Recurring Billing & Revenue Intelligence Platform**
+**Enterprise B2B Subscription Management, Recurring Billing & Revenue Intelligence Platform**
 
 <br />
 
 [![Next.js](https://img.shields.io/badge/Next.js-15.5-352C29?style=for-the-badge&logo=next.js&logoColor=F5F1ED)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.1-541415?style=for-the-badge&logo=react&logoColor=F5F1ED)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-352C29?style=for-the-badge&logo=typescript&logoColor=F5F1ED)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-352C29?style=for-the-badge&logo=typescript&logoColor=F5F1ED)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-D93645?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Recharts](https://img.shields.io/badge/Recharts-3.10-541415?style=for-the-badge)](https://recharts.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-352C29?style=for-the-badge&logo=fastapi&logoColor=F5F1ED)](https://fastapi.tiangolo.com/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-541415?style=for-the-badge)](https://www.sqlalchemy.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-352C29?style=for-the-badge&logo=fastapi&logoColor=F5F1ED)](https://fastapi.tiangolo.com/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy_+_Alembic-541415?style=for-the-badge)](https://www.sqlalchemy.org/)
 
 <br />
 
@@ -24,16 +24,18 @@
 [Brand System](#-2-editorial-brand-system) •
 [Capabilities](#-3-platform-capabilities) •
 [Architecture](#-4-system-architecture) •
-[Route Atlas](#-5-application-route-atlas-17-routes) •
+[Route Atlas](#-5-application-route-atlas-18-routes) •
 [Quick Start](#-6-quick-start) •
-[Roadmap](#-8-engineering-roadmap)
+[Testing](#-7-verification--test-suite) •
+[Roadmap](#-9-engineering-roadmap)
 
 </div>
 
 ---
 
-> **Built by Team SENTINELS — KGiSL Institute of Technology (AY 2026–2027)**  
-> SUBSENSE eliminates spreadsheet chaos, missed contract renewals, billing discrepancies, and blind revenue forecasting by unifying subscription lifecycles, invoicing, renewals, and predictive risk telemetry into one editorial workspace.
+> **Built by Team SENTINELS — KGiSL Institute of Technology (AY 2026–2027)**
+>
+> SUBSENSE eliminates manual spreadsheet chaos, missed contract renewals, billing discrepancies, and blind revenue forecasting by unifying subscription lifecycles, idempotent invoicing, simulated payment settlement, RBAC governance, and deterministic revenue intelligence into one full-stack editorial workspace.
 
 ---
 
@@ -46,19 +48,19 @@
 ### 🔴 The Recurring-Revenue Bottleneck
 - Fragmented customer & tier spreadsheets
 - Missed contract renewal & follow-up windows
-- Error-prone manual tax, discount & line totals
-- Disconnected invoice & multi-rail payment tracking
-- Zero forward-looking churn or anomaly visibility
+- Duplicate recurring invoices & manual tax errors
+- Disconnected receivable & multi-rail payment ledgers
+- Zero forward-looking churn or billing anomaly visibility
 
 </td>
 <td width="50%" valign="top">
 
-### 🟢 The SUBSENSE Operating Model
-- Unified **17-route** Next.js 15 App Router workspace
-- Deterministic currency, tax & idempotent period keys
-- Interactive **Dashboard** with period-synced KPIs & CSV export
-- Multi-factor **Renewal Risk**, **Health Score** & **Anomalies** UI
-- **FastAPI + SQLAlchemy 2.0** backend with Auth & Renewals API
+### 🟢 The SUBSENSE Full-Stack Operating Model
+- Unified **18-route** Next.js 15 App Router frontend wired to **FastAPI**
+- **63 OpenAPI paths** across 14 backend routers under `/api/v1`
+- JWT access/refresh auth + **RBAC** (`ADMIN`, `STAFF`, `CUSTOMER` IDOR isolation)
+- Idempotent cycle-key billing runs + safe formula-sanitized CSV exports
+- **SQLAlchemy + Alembic** migrations (`a97e8bba47b1`) & idempotent dev seeding
 
 </td>
 </tr>
@@ -66,7 +68,7 @@
 
 | Project Attribute | Details |
 | :--- | :--- |
-| **Product** | **SUBSENSE** — *Your Subscriptions. Your Revenue. Your Intelligence.* |
+| **Product** | **SUBSENSE** — *Turn Every Subscription Into Intelligent Revenue.* |
 | **Target Domain** | B2B SaaS, IT Managed Service Providers (MSPs), Cloud Agencies & SMEs |
 | **Engineering Team** | **Team SENTINELS** — KGiSL Institute of Technology (`2026–2027`) |
 | **Specs & Contracts** | [Architecture](docs/architecture.md) · [API Contracts](docs/api-contracts.md) · [Database Schema](docs/database-schema.md) · [RBAC Matrix](docs/user-roles.md) |
@@ -94,107 +96,104 @@ SUBSENSE uses a warm, eye-fatigue-reducing editorial palette defined in [`fronte
 
 ## 🧩 3. Platform Capabilities
 
-> **Transparency Legend:** `🟢 Live` = Interactive/wired end-to-end · `🟡 UI + Local/Mock` = Frontend UI & client logic active (awaiting API wiring) · `🔵 Backend Ready` = Service/model implemented in FastAPI (`docs/` spec)
-
 ### 3.1 Commercial & Subscription Operations
-| Module | Capabilities | Frontend Status | Backend Status |
-| :--- | :--- | :---: | :---: |
-| **Executive Dashboard** | Period-synced KPIs (`30d`/`quarter`/`year`/`all`), interactive Recharts MRR & growth charts, KPI drill-down, safe CSV export | 🟢 Interactive (Mock Store) | 🔵 Schema defined |
-| **Customers Directory** | Live search by company/contact/email, active plan count, lifetime spend ledger | 🟡 Search & Table | 🔵 Model & Schema |
-| **Products & Variants** | Software/add-on/service catalog with variant pricing (e.g., Odoo Connector `+$560`) | 🟡 Catalog Cards | 🔵 Model & Schema |
-| **Subscription Plans** | Daily/Weekly/Monthly/Yearly cycles with lifecycle policy flags (`Auto-close`, `Early close`, `Pause`, `Renew`) | 🟡 Policy Cards | 🔵 Model & Schema |
-| **Quotations & Proposals** | Reusable quote templates, validity tracking, subscription conversion workflow | 🟡 Template & Table | 🔵 Model & Schema |
-| **Subscriptions Ledger** | Live search + 6 status filter pills (`ALL`, `DRAFT`, `QUOTATION`, `CONFIRMED`, `ACTIVE`, `CLOSED`) | 🟡 Search & Filters | 🔵 Service & Model |
+| Module | Verified Full-Stack Capabilities | Status |
+| :--- | :--- | :---: |
+| **Executive Dashboard & Portal** | Period-synced KPIs (`30d`/`quarter`/`year`/`all`), Recharts MRR & growth charts, product breakdown, KPI drill-down, CSV export, and scoped Customer Portal (`/dashboard/portal`) | 🟢 Live API |
+| **Customers Directory** | Create/edit B2B customers, Admin delete, search, active/inactive filtering, and live MRR/contract counts | 🟢 Live API |
+| **Products & Variants** | `SOFTWARE`/`SERVICE`/`CONSUMABLE` catalog CRUD, margin calculation, nested variant SKU management | 🟢 Live API |
+| **Subscription Plans** | `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` plans, minimum quantity, pause/auto-close/early-renewal rules | 🟢 Live API |
+| **Quotations & Proposals** | Multi-line proposal builder, live tax/discount/total preview, `Send`, `Reject`, and one-click `Convert` to Subscription | 🟢 Live API |
+| **Subscriptions Ledger** | Contract creation, full state transitions (`DRAFT`/`QUOTATION`/`CONFIRMED`/`ACTIVE`/`PAUSED`/`CLOSED`), early renewal, and audit history | 🟢 Live API |
 
-### 3.2 Finance, Billing & Renewals
-| Module | Capabilities | Frontend Status | Backend Status |
-| :--- | :--- | :---: | :---: |
-| **Invoices & Billing Engine** | Local `DRAFT` → `CONFIRMED` transition, itemized invoice inspector modal, CSV receipt export | 🟡 Partial State + Modal | 🔵 Idempotent Billing Service |
-| **Payments Ledger** | Settled transaction totals, multi-rail methods (`ACH`, `BANK_TRANSFER`, `CREDIT_CARD`) | 🟡 Summary & Table | 🔵 Payment Service & Model |
-| **Discounts & Taxes** | Percentage/fixed discount rules, regional tax rates (`TX 8.25%`, `UK VAT 20%`, `IN IGST 18%`) | 🟡 Config Cards | 🔵 Models & Schemas |
-| **Smart Renewals** | Upcoming renewal tracking, 7/3/1-day reminder scheduling, duplicate prevention, renewal history | 🟡 Interactive Notices | 🟢 **6 FastAPI Endpoints Live** |
-| **Security & Settings** | Live password policy validator (`>8` chars, upper, lower, special), RBAC persona preview | 🟡 Live Policy Engine | 🟢 **6 Auth Endpoints Live** |
+### 3.2 Finance, Billing & Governance
+| Module | Verified Full-Stack Capabilities | Status |
+| :--- | :--- | :---: |
+| **Invoices & Billing Engine** | Manual draft invoices, idempotent `/invoices/generate-billing-run`, draft confirm/cancel, itemized inspector, CSV receipt export | 🟢 Live API |
+| **Payments Ledger** | Simulated invoice payment settlement (`CREDIT_CARD`, `BANK_TRANSFER`, `ACH`, `CHECK`, `CASH`) with automatic invoice balance reconciliation | 🟢 Simulated Mode |
+| **Discounts & Taxes** | Admin-only `%`/fixed promotional codes with live `/discounts/validate/{code}` tester; simple & compound regional tax rules with calculator | 🟢 Live API |
+| **Smart Renewals** | Upcoming renewal horizon view, duplicate-safe 7/3/1-day reminder generation, reminder dispatch, and renewal execution | 🟢 Live API |
+| **Auth, Notifications & Settings** | Real JWT login/refresh/reset, Customer registration, >8-char password complexity enforcement, notification center, and Admin user provisioning | 🟢 Live API |
 
-### 3.3 Revenue Intelligence Suite
-| Module | Capabilities | Frontend Status | Backend Status |
-| :--- | :--- | :---: | :---: |
-| **AI Finance Assistant** | Prompt input, suggested queries, conversational history view | 🟡 Prototype UI | 🔵 Rule-based Query Service |
-| **Renewal Risk Radar** | Risk scoring (`0–100`), primary friction signals, stateful mitigation action queue | 🟡 Interactive Queue | 🔵 Risk Heuristic Service |
-| **Subscription Health** | Normalized composite health scoreboard (`0–100`), usage trend & reliability badges | 🟡 Dynamic Avg + Cards | 🔵 Health Heuristic Service |
-| **Invoice Anomalies** | Variance spike flagging (`PRICE_SPIKE`, `DISCOUNT_MISMATCH`, `TAX_ANOMALY`) | 🟡 Alert Cards | 🔵 Anomaly Heuristic Service |
+### 3.3 Deterministic Revenue Intelligence Suite
+| Module | Verified Full-Stack Capabilities | Status |
+| :--- | :--- | :---: |
+| **AI Finance Assistant** | Natural-language queries (`POST /intelligence/assistant`) backed by live MRR/ARR/overdue/risk ledger queries + retention discount recommendations | 🟢 Live Ledger |
+| **Renewal Risk Radar** | Risk scoring (`0–100`), contributing churn/friction signals, revenue-at-risk totals, and one-click reminder/renewal triggers | 🟢 Live Heuristics |
+| **Subscription Health** | Normalized composite health scoreboard (`0–100`), status/collection breakdown, and `HEALTHY`/`WATCH`/`AT_RISK` categorization | 🟢 Live Heuristics |
+| **Invoice Anomalies** | Automated scans for pricing spikes, past-due exposure, and abnormal invoice variance with direct ledger inspection links | 🟢 Live Heuristics |
 
 ---
 
 ## 🏛️ 4. System Architecture
 
-### Layered Platform Architecture
+### Full-Stack Request & Persistence Flow
 ```mermaid
 flowchart LR
     subgraph Client ["Frontend — Next.js 15.5 + React 19 + Tailwind v4"]
-        Router["App Router (17 Routes)"] --> Shell["DashboardShell (Sidebar, Navbar, Notifications)"]
-        Shell --> Modules["Dashboard, Commercial, Billing & Intelligence Views"]
-        Modules --> Utils["/lib (calculator.ts, validation.ts, exportCsv.ts)"]
-        Modules --> Store["/data (Mock Datasets) + AuthContext"]
+        Router["App Router (18 Routes)"] --> Guard["RequireAuth + DashboardShell"]
+        Guard --> Pages["Dashboard, Commercial, Billing, Settings & Intelligence Views"]
+        Pages --> ApiClient["lib/api.ts (JWT Bearer + Auto Refresh) & lib/mappers.ts"]
+        Pages --> Utils["lib/calculator.ts, validation.ts, exportCsv.ts"]
     end
 
-    subgraph API ["Backend — FastAPI + Pydantic v2"]
-        Gateway["REST API (/api/v1)"]
-        Gateway --> AuthRouter["auth.py (6 Endpoints — Live)"]
-        Gateway --> RenewalRouter["renewals.py (6 Endpoints — Live)"]
-        Gateway -.-> PlannedRouters["Customers, Plans, Subscriptions, Invoices, Payments, Intelligence"]
-        PlannedRouters --> Services["billing_service, subscription_service, payment_service, intelligence_service"]
+    subgraph API ["Backend — FastAPI (63 OpenAPI Paths under /api/v1)"]
+        Gateway["main.py + CORS + /health"]
+        Gateway --> CoreRouters["auth, customers, products, plans, taxes, discounts, notifications"]
+        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments, renewals, dashboard, intelligence"]
+        CoreRouters --> Services["services/ (audit, billing, dashboard, intelligence, payment, quotation, renewal, subscription)"]
+        OpsRouters --> Services
     end
 
-    subgraph Data ["Persistence — SQLAlchemy 2.0"]
-        AuthRouter --> ORM["16 Relational ORM Models"]
-        RenewalRouter --> ORM
-        Services --> ORM
-        ORM --> DB[("SQLite (Dev) / PostgreSQL 15+ (Target)")]
+    subgraph Data ["Persistence — SQLAlchemy + Alembic (a97e8bba47b1)"]
+        Services --> ORM["Relational ORM Models + Audit/History Tables"]
+        ORM --> DB[("SQLite (Local Dev) / PostgreSQL (Production)")]
     end
 
-    Store -.->|"Target REST Integration"| Gateway
+    ApiClient -->|"HTTP JSON + JWT"| Gateway
 ```
 
 ### Subscription & Billing State Machine
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft : Select customer, plan & variants
-    Draft --> Quotation : Issue proposal with expiry countdown
-    Quotation --> Confirmed : Customer approves pricing & terms
-    Quotation --> Closed : Validity window expires
-    Confirmed --> Active : Activation date reached
-    Active --> Active : Cycle due → Idempotent Draft Invoice
-    Active --> Paused : Temporary suspension (if plan allows)
+    [*] --> Draft : Select customer, plan & lines
+    Draft --> Quotation : Quote sent to buyer
+    Draft --> Confirmed : Confirm order
+    Quotation --> Confirmed : Convert quote
+    Confirmed --> Active : Activate contract
+    Active --> Active : Cycle due → Idempotent Billing Run Invoice
+    Active --> Paused : Pause subscription (if allowed)
     Paused --> Active : Resume subscription
-    Active --> Closed : Term completed or early cancellation
+    Active --> Closed : Term closed or cancelled
     Closed --> [*]
 ```
 
 ---
 
-## 🗺️ 5. Application Route Atlas (17 Routes)
+## 🗺️ 5. Application Route Atlas (18 Routes)
 
 <details open>
-<summary><strong>Click to collapse/expand all 17 verified Next.js App Router pages</strong></summary>
+<summary><strong>Explore all 18 verified Next.js App Router pages</strong></summary>
 
-| Route | Purpose | Key Components |
+| Route | Allowed Roles | Purpose & Live Endpoints |
 | :--- | :--- | :--- |
-| `/` & `/dashboard` | Executive Business Overview & Alias | `PageHeader`, `MetricCard`, `RevenueChart`, `SubscriptionChart`, `RevenueBreakdown`, `RecentTransactions`, `UpcomingRenewals`, `RenewalRiskOverview`, `SubscriptionHealthSummary`, `ActivityFeed` |
-| `/analytics` | Revenue & Cohort Performance | `RevenueChart`, `SubscriptionChart`, `RevenueBreakdown` |
-| `/customers` | B2B Client Directory | Search bar, Customer table, Empty state |
-| `/products` | Product & Variant Catalog | Product cards, Nested variant pricing tiers |
-| `/plans` | Billing Cycle & Policy Matrix | Plan cards, Lifecycle policy indicators (`Check` / `X`) |
-| `/quotations` | Proposals & Quote Templates | Template banner, Quotations table |
-| `/subscriptions` | Master Subscription Ledger | Search bar, 6 status filter pills, Lifecycle table |
-| `/invoices` | Recurring Billing & Receivables | Local `Confirm` action, Invoices table |
-| `/payments` | Payment Settlements Ledger | Settled sum KPI, Multi-rail payments table |
-| `/discounts` | Promotional & Bulk Rules | Scope, threshold & validity cards |
-| `/taxes` | Multi-Region Tax Rules | Default tax badge, Regional tax rate cards |
-| `/settings` | Organization & Security Governance | `#company-info`, `#password-policy` live validator, RBAC staff gate |
-| `/intelligence/assistant` | Conversational Finance Assistant | Prompt suggestions, Chat stream |
-| `/intelligence/renewal-risk` | Churn & Renewal Risk Console | `RenewalRiskOverview`, Smart discount recommendations |
-| `/intelligence/health-score` | Account Health Matrix | `SubscriptionHealthSummary` |
-| `/intelligence/invoice-anomalies` | Billing Anomaly Inspector | Variance alerts, Severity badges |
+| `/login` | Public | JWT Sign In, Customer Sign Up (`/auth/register`), Forgot Password (`/auth/forgot-password`), Reset Password (`/auth/reset-password`) |
+| `/` & `/dashboard` | All Signed-In | Executive KPIs, charts, renewals & intelligence (`ADMIN`/`STAFF` via `/dashboard/overview`) or scoped Customer Portal (`/dashboard/portal`) |
+| `/analytics` | `ADMIN`, `STAFF` | Period-selectable ARR, MRR, ARPA, LTV, Collection Rate & charts (`/dashboard/analytics`) |
+| `/customers` | `ADMIN`, `STAFF` | B2B customer CRUD, search, active/inactive filters & live subscription MRR (`/customers`) |
+| `/products` | `ADMIN`, `STAFF` | Product & variant SKU CRUD + gross margin summary (`/products`, `/products/{id}/variants`) |
+| `/plans` | `ADMIN`, `STAFF` | Billing frequency & contract policy CRUD (`/plans`) |
+| `/quotations` | `ADMIN`, `STAFF` | Multi-line quote builder, Send, Reject, and Convert to Subscription (`/quotations`) |
+| `/subscriptions` | All Signed-In | Lifecycle state transitions (`ADMIN`/`STAFF` Pause/Resume/Close), early renewal, and `from_status → to_status` audit history (`/subscriptions`) |
+| `/invoices` | All Signed-In | Automated `/invoices/generate-billing-run`, manual invoices, confirm/cancel, simulated pay, CSV receipt |
+| `/payments` | All Signed-In | Settled payment ledger and simulated payment recording (`/payments`) |
+| `/discounts` | `ADMIN` | Promotional code CRUD and live `/discounts/validate/{code}` eligibility check |
+| `/taxes` | `ADMIN` | Regional/compound tax rule CRUD and calculation preview (`/taxes`) |
+| `/settings` | All Signed-In | Session profile, password policy reference, and Admin RBAC staff provisioning (`/auth/users`, `/auth/register-staff`) |
+| `/intelligence/assistant` | `ADMIN`, `STAFF` | Grounded natural-language finance assistant & retention discount suggestions (`/intelligence/assistant`) |
+| `/intelligence/renewal-risk` | `ADMIN`, `STAFF` | Churn risk scores, signals, reminder queue, and early renewal execution (`/intelligence/renewal-risk`) |
+| `/intelligence/health-score` | `ADMIN`, `STAFF` | Multi-factor health scoreboard & score component breakdown (`/intelligence/health-score`) |
+| `/intelligence/invoice-anomalies` | `ADMIN`, `STAFF` | Heuristic invoice price spike, exposure & variance alerts (`/intelligence/invoice-anomalies`) |
 
 </details>
 
@@ -203,40 +202,56 @@ stateDiagram-v2
 ## ⚡ 6. Quick Start
 
 ### Prerequisites
-- **Node.js** `18.18+` (verified on Node `24`) & **npm** `9+`
-- **Python** `3.11+`
+- **Node.js** `18.18+` (verified on Node `24.13.1`) & **npm**
+- **Python** `3.11+` (verified on Python `3.13`)
 - **Git**
 
-### 1️⃣ Start the Frontend (`http://localhost:3000`)
+### 1️⃣ Configure Environment Templates
+- Copy [`backend/.env.example`](backend/.env.example) to `backend/.env` (`DATABASE_URL`, strong 32+ char `SECRET_KEY`, `CORS_ORIGINS`, `DEBUG`, `ENVIRONMENT`).
+- Copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env.local` (`NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`).
+
+### 2️⃣ Migrate, Seed & Start the FastAPI Backend (`http://localhost:8000/docs`)
 ```powershell
-git clone https://github.com/dtharshini2730-cyber/Subscription_Management_System.git
-cd Subscription_Management_System/frontend
-
-npm install
-npm run dev
-```
-
-| Verification Command | Purpose |
-| :--- | :--- |
-| `npx tsc --noEmit` | Strict TypeScript type checking |
-| `npm run lint` | ESLint 9 code quality checks |
-| `npm run build` | Production build (`next build --turbopack`) |
-
-### 2️⃣ Start the FastAPI Backend (`http://localhost:8000/docs`)
-```powershell
-cd ../backend
+cd backend
 
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-uvicorn app.main:app --reload --port 8000
+$env:DATABASE_URL="sqlite:///./subsense_local.db"
+python -m alembic upgrade head
+python -m app.db.seed
+python -m uvicorn app.main:app --reload --port 8000
 ```
-> On startup, `app.main` initializes the database schema (`sqlite:///./subsense.db` by default, with `GUID` dual-dialect support for PostgreSQL) and auto-seeds the default administrator account from `.env`.
+
+### 3️⃣ Start the Next.js Frontend (`http://localhost:3000`)
+```powershell
+cd ..\frontend
+
+npm install
+npm run dev
+```
+
+> **Seeded Development Accounts (`python -m app.db.seed`):**
+> - **Admin:** `admin@subsense.io` / `Admin@Subsense123` (or `ADMIN_DEFAULT_PASSWORD` from `backend/.env`)
+> - **Staff:** `staff@subsense.io` / `Staff@Subsense123`
+> - **Customer:** `customer@apexlogistics.com` / `Client@Subsense123`
 
 ---
 
-## 📂 7. Repository Architecture
+## 🧪 7. Verification & Test Suite
+
+| Suite | Command | Verified Result |
+| :--- | :--- | :--- |
+| **Backend Pytest** | `cd backend; python -m pytest -v` | **10/10 passed** (Auth, RBAC, IDOR isolation, prod config guard, sanitized `/health`, billing idempotency, lifecycle, intelligence, seeding) |
+| **Frontend TypeScript** | `cd frontend; npx tsc --noEmit` | **Passed (0 errors)** |
+| **Frontend ESLint** | `cd frontend; npm run lint` | **Passed (0 errors)** |
+| **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **4/4 passed** (`> 8`-char policy, RBAC guards, billing calculator, CSV injection sanitization) |
+| **Production Build** | `cd frontend; npm run build` | **Passed** (`22/22` Next.js static pages) |
+
+---
+
+## 📂 8. Repository Architecture
 
 <details>
 <summary><strong>Explore complete verified repository layout</strong></summary>
@@ -249,29 +264,37 @@ SUBSENSE/
 │   ├── database-schema.md          # Relational schema & DDL reference
 │   └── user-roles.md               # Admin / Staff / Customer RBAC matrix
 ├── frontend/
+│   ├── .env.example                # Frontend API base URL template (opt-in tracked)
+│   ├── .gitignore                  # Ignores .env* while preserving !.env.example
+│   ├── tests/
+│   │   └── subsense.test.mjs       # Unit tests for validation, calculator & CSV sanitization
 │   ├── public/
 │   │   ├── images/                 # UI artwork & reference assets
 │   │   └── logo/                   # Official SUBSENSE logos (PNG & SVG)
 │   └── src/
-│       ├── app/                    # 17 App Router pages + layout.tsx + globals.css
+│       ├── app/                    # 18 App Router pages (including /login, /analytics, /intelligence/*)
 │       ├── components/
+│       │   ├── auth/               # RequireAuth RBAC route guard
 │       │   ├── dashboard/          # Charts, KPIs, ledger, renewals, risk, health, feed
 │       │   ├── layout/             # DashboardShell, Sidebar, Navbar, Notifications, Profile
-│       │   └── ui/                 # Button, Badge, StatusBadge, SubsenseLogo, Card
-│       ├── contexts/               # AuthContext (persona & RBAC state)
-│       ├── data/                   # 12 structured mock data modules
-│       ├── lib/                    # calculator.ts, exportCsv.ts, formatters.ts, validation.ts
-│       └── types/                  # 12 TypeScript domain definition modules
+│       │   └── ui/                 # Button, Badge, StatusBadge, Modal, FeedbackBanner, PaginationControls
+│       ├── contexts/               # AuthContext (JWT session, login, register, logout, RBAC booleans)
+│       ├── lib/                    # api.ts, mappers.ts, calculator.ts, exportCsv.ts, formatters.ts, validation.ts
+│       └── types/                  # TypeScript domain definitions
 └── backend/
+    ├── .env.example                # Sanitized environment variable template
+    ├── alembic.ini                 # Alembic migration configuration
+    ├── alembic/                    # Initial SUBSENSE schema revision (a97e8bba47b1)
     ├── requirements.txt            # FastAPI, SQLAlchemy, PyJWT, bcrypt, Alembic, pytest
+    ├── tests/                      # pytest fixtures + auth, RBAC, lifecycle, billing & intelligence suites
     └── app/
-        ├── main.py                 # App lifespan, DB init, admin auto-seed, CORS, routers
+        ├── main.py                 # App lifespan, DB init, CORS, /health, 14 API routers
         ├── core/                   # config.py, dependencies.py, security.py
-        ├── db/                     # database.py (SQLite/PostgreSQL), base.py
-        ├── models/                 # 16 SQLAlchemy ORM models
-        ├── routers/                # auth.py (6 endpoints), renewals.py (6 endpoints)
-        ├── schemas/                # 13 Pydantic v2 schema modules
-        ├── services/               # billing, intelligence, payment, renewal, subscription
+        ├── db/                     # database.py, base.py, seed.py
+        ├── models/                 # SQLAlchemy ORM models (incl. AuditLog, Notification, SubscriptionHistory)
+        ├── routers/                # 14 FastAPI routers (63 OpenAPI path entries)
+        ├── schemas/                # Pydantic v2 request/response schemas
+        ├── services/               # audit, billing, dashboard, intelligence, payment, quotation, renewal, subscription
         └── utils/                  # date_utils.py
 ```
 
@@ -279,24 +302,25 @@ SUBSENSE/
 
 ---
 
-## 🚀 8. Engineering Roadmap
+## 🚀 9. Engineering Roadmap & Deployment Status
 
-| Phase | Milestone | Reality Check & Current State |
+| Phase | Milestone | Current Status |
 | :---: | :--- | :--- |
-| **Phase 1** | **Foundation & Editorial Design System** | `██████████` **Complete** — Next.js 15.5, Tailwind v4 palette, layouts, and `docs/` specs |
-| **Phase 2** | **Core Management UI & Dashboard** | `████████░░` **UI Complete / CRUD Pending** — All 17 routes built; Dashboard interactions & CSV hardened |
-| **Phase 3** | **Automated Recurring Billing Engine** | `████░░░░░░` **In Progress** — `billing_service.py`, `renewals.py`, and `calculator.ts` built; invoice/sub routers pending |
-| **Phase 4** | **Revenue Intelligence & Assistant** | `███░░░░░░░` **In Progress** — 4 intelligence UI views + rule-based backend service ready to connect |
-| **Phase 5** | **Full FastAPI + PostgreSQL Integration** | `███░░░░░░░` **In Progress** — 16 models, 13 schemas, 14 endpoints live; remaining routers & frontend API client pending |
-| **Phase 6** | **Automated Testing & Cloud Deployment** | `░░░░░░░░░░` **Planned** — `pytest` / E2E test suites, Alembic migrations & container deployment |
+| **Phase 1** | **Foundation & Editorial Design System** | `██████████` **Complete** — Next.js 15.5, Tailwind v4 palette, layouts & `docs/` specs |
+| **Phase 2** | **Core Management UI & Interactive Dashboard** | `██████████` **Complete** — All 18 routes built with charts, drill-downs & safe CSV export |
+| **Phase 3** | **Automated Recurring Billing & Renewal Engine** | `██████████` **Complete** — Idempotent cycle billing, reminders, pause/resume & early renewal |
+| **Phase 4** | **Deterministic Revenue Intelligence Suite** | `██████████` **Complete** — Assistant, renewal risk, health scoreboard & invoice anomaly APIs wired |
+| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 63 OpenAPI paths, Alembic (`a97e8bba47b1`), RBAC & customer IDOR isolation |
+| **Phase 6** | **Testing & Production Hardening** | `████████░░` **Demo Ready / Pre-Prod Hardening** — `pytest` + `node --test` + E2E smoke verified; production deploys require `DEBUG=false`, PostgreSQL `DATABASE_URL`, real SMTP, gateway integration, and JWT/reset-token revocation |
 
 ---
 
-## 🛡️ Security & Engineering Standards
-- **Password Complexity Policy:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character validation ([`validation.ts`](frontend/src/lib/validation.ts)).
-- **Role-Based Access Control (RBAC):** Clear operational boundaries across `ADMIN`, `STAFF`, and `CUSTOMER` ([`docs/user-roles.md`](docs/user-roles.md)).
-- **Idempotent Billing Guardrails:** Period-key deduplication `(subscription_id, period_start, period_end)` prevents double-billing.
-- **Safe CSV Reporting:** Formula-injection sanitization (`=`, `+`, `-`, `@`) and `Blob` download handling ([`exportCsv.ts`](frontend/src/lib/exportCsv.ts)).
+## 🛡️ Security, RBAC & Production Notes
+- **Password Policy & Hashing:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character rules across [`security.py`](backend/app/core/security.py) and [`validation.ts`](frontend/src/lib/validation.ts), hashed with `bcrypt`.
+- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, taxes, and discounts; `STAFF` operates customers, products, plans, quotes, billing, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, and payments (backend returns `403` on Pause/Resume and admin routes).
+- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY` or `DEBUG=True`; `dev_reset_token` is suppressed outside development/debug; dev quick-fill credentials on `/login` are stripped in `NODE_ENV=production` builds; `/health` sanitizes DB failure details.
+- **Idempotent Billing & Safe CSV:** Cycle deduplication `(subscription_id, period_start, period_end)` prevents double-billing, and CSV exports escape spreadsheet formulas (`=`, `+`, `-`, `@`) via [`exportCsv.ts`](frontend/src/lib/exportCsv.ts).
+- **Remaining Limitations (Demo Scope):** Payments settle as simulated internal ledger entries (no Stripe/external gateway); SMTP email delivery and server-side JWT/reset-token blocklists are not yet enabled.
 
 ---
 
