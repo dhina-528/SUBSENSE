@@ -139,12 +139,15 @@ def send_invoice_notification_email(
     total_amount: str,
     due_date: str,
     event: str = "CONFIRMED",
+    currency: str = "USD",
 ) -> EmailDeliveryResult:
+    normalized_currency = (currency or "USD").strip().upper()
+    formatted_amount = f"${total_amount}" if normalized_currency == "USD" else f"{normalized_currency} {total_amount}"
     subject = f"SUBSENSE Invoice {invoice_number} — {event}"
     text_body = (
         f"Hello {customer_name},\n\n"
         f"Invoice {invoice_number} status update: {event}.\n"
-        f"Amount: ${total_amount} | Due Date: {due_date}\n"
+        f"Amount: {formatted_amount} | Due Date: {due_date}\n"
         f"View & settle invoice: {settings.FRONTEND_URL.rstrip('/')}/invoices\n"
     )
     return dispatch_email(to_email, subject, text_body)

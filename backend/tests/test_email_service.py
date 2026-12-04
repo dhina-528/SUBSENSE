@@ -134,3 +134,111 @@ def test_smtp_email_dispatch_and_graceful_failure(client, seeded_users, monkeypa
     assert status_resp.status_code == 200
     assert "SMTP_PASSWORD" not in status_resp.text
     assert "test-smtp-secret" not in status_resp.text
+
+
+def test_smtp_ssl_razorpay_receipt_and_reset_token_never_logged(client, seeded_users, monkeypatch, caplog):
+    import hashlib
+    import hmac
+    import json
+    from app.services import email_service
+    from app.services.payment_gateway import razorpay_provider
+
+    DummySMTP.sent_messages.clear()
+    monkeypatch.setattr(email_service.settings, "EMAIL_ENABLED", True)
+    monkeypatch.setattr(email_service.settings, "SMTP_HOST", "smtp.ssl.example.com")
+    monkeypatch.setattr(email_service.settings, "SMTP_PORT", 465)
+    monkeypatch.setattr(email_service.settings, "SMTP_USERNAME", "mailer@subsense.io")
+    monkeypatch.setattr(email_service.settings, "SMTP_PASSWORD", "ssl-secret-password")
+    monkeypatch.setattr(email_service.settings, "SMTP_FROM_EMAIL", "billing@subsense.io")
+    monkeypatch.setattr(email_service.settings, "SMTP_USE_SSL", True)
+    monkeypatch.setattr(email_service.settings, "SMTP_USE_TLS", False)
+    monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", DummySMTP)
+    monkeypatch.setattr(email_service.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(email_service.settings, "DEBUG", False)
+
+    with caplog.at_level("INFO"):
+        forgot = client.post("/api/v1/auth/forgot-password", json={"email": "staff.test@subsense.io"})
+    assert forgot.status_code == 200
+    assert "dev_reset_token" not in forgot.json()["data"]
+    assert any("Password Reset" in m["subject"] and "staff.test@subsense.io" in m["to"] for m in DummySMTP.sent_messages)
+    # Logs must never contain the token query parameter or SMTP password
+    assert "token=" not in caplog.text
+    assert "ssl-secret-password" not in caplog.text
+
+    # Trigger Razorpay capture verification -> confirm INR email receipt sent via SSL SMTP
+    admin_h = auth_headers_for(client, "admin.test@subsense.io", "Admin@2026!")
+    cust1_h = auth_headers_for(client, "cust1@subsense.io", "Client@2026!")
+    prod = client.post(
+        "/api/v1/products",
+        json={"name": "SSL Email Prod", "type": "SOFTWARE", "sales_price": "500.00", "cost_price": "100.00"},
+        headers=admin_h,
+    ).json()
+    inv = client.post(
+        "/api/v1/invoices",
+        json={
+            "customer_id": str(seeded_users["customer_1"].id),
+            "issue_date": dt.date.today().isoformat(),
+            "due_date": (dt.date.today() + dt.timedelta(days=10)).isoformat(),
+            "period_start": dt.date.today().isoformat(),
+            "period_end": (dt.date.today() + dt.timedelta(days=30)).isoformat(),
+            "lines": [{"product_id": prod["id"], "quantity": 1, "unit_price": "500.00", "tax_rate": "10.00", "discount_amount": "0.00"}],
+        },
+        headers=admin_h,
+    ).json()
+    inv = client.patch(f"/api/v1/invoices/{inv['id']}/confirm", headers=admin_h).json()
+
+    monkeypatch.setattr(razorpay_provider.settings, "PAYMENT_PROVIDER", "razorpay")
+    monkeypatch.setattr(razorpay_provider.settings, "RAZORPAY_KEY_ID", "rzp_test_mail_01")
+    monkeypatch.setattr(razorpay_provider.settings, "RAZORPAY_KEY_SECRET", "rzp_test_mail_secret")
+    monkeypatch.setattr(razorpay_provider.settings, "RAZORPAY_CURRENCY", "INR")
+
+    class _MockResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class _MockHttp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, *args, **kwargs):
+            return _MockResp(200, {"id": "order_mail_01", "amount": 55000, "currency": "INR", "status": "created"})
+
+        def get(self, *args, **kwargs):
+            return _MockResp(
+                200,
+                {
+                    "id": "pay_mail_01",
+                    "order_id": "order_mail_01",
+                    "amount": 55000,
+                    "currency": "INR",
+                    "status": "captured",
+                },
+            )
+
+    monkeypatch.setattr(razorpay_provider.httpx, "Client", lambda *a, **kw: _MockHttp())
+
+    assert client.post("/api/v1/payments/razorpay/order", json={"invoice_id": inv["id"]}, headers=cust1_h).status_code == 200
+    sig = hmac.new(b"rzp_test_mail_secret", b"order_mail_01|pay_mail_01", hashlib.sha256).hexdigest()
+    DummySMTP.sent_messages.clear()
+    ver = client.post(
+        "/api/v1/payments/razorpay/verify",
+        json={
+            "invoice_id": inv["id"],
+            "razorpay_order_id": "order_mail_01",
+            "razorpay_payment_id": "pay_mail_01",
+            "razorpay_signature": sig,
+        },
+        headers=cust1_h,
+    )
+    assert ver.status_code == 200
+    assert any(
+        inv["invoice_number"] in m["subject"] and "PAID" in m["subject"] and "INR 550.00" in m["body"]
+        for m in DummySMTP.sent_messages
+    )

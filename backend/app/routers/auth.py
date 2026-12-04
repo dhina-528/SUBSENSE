@@ -295,7 +295,7 @@ def logout(
 
     if data and data.refresh_token:
         refresh_payload = decode_refresh_token(data.refresh_token)
-        if refresh_payload:
+        if refresh_payload and refresh_payload.get("sub") == str(current_user.id):
             revoke_decoded_token(db, refresh_payload, user_id=current_user.id)
 
     log_audit(
@@ -370,7 +370,11 @@ def forgot_password(
             actor=user,
         )
         db.commit()
-        if settings.DEBUG and settings.ENVIRONMENT.strip().lower() in {"development", "local"}:
+        if (
+            not settings.is_production
+            and settings.DEBUG
+            and settings.ENVIRONMENT.strip().lower() in {"development", "local"}
+        ):
             dev_reset_token = token
 
     payload: dict = {

@@ -171,3 +171,9 @@ test('formatCurrency supports INR and paise conversion matches backend server in
   assert.ok(paiseFormatted.includes('550.00'));
   assert.ok(paiseFormatted.includes('₹'));
 });
+
+test('login page gates dev quick-fill credentials out of production builds', () => {
+  const loginSource = fs.readFileSync(path.join(FRONTEND_ROOT, 'src/app/login/page.tsx'), 'utf-8');
+  assert.ok(loginSource.includes("process.env.NODE_ENV !== 'production'"));
+  assert.ok(loginSource.includes("process.env.NEXT_PUBLIC_APP_ENV !== 'production'"));
+});

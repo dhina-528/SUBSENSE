@@ -7,28 +7,41 @@
 Production startup fails fast in [`backend/app/core/config.py`](../backend/app/core/config.py) if:
 - `ENVIRONMENT=production` uses a known placeholder `SECRET_KEY` or fewer than 32 characters.
 - `DEBUG=true` while `ENVIRONMENT=production`.
+- `CORS_ORIGINS` contains wildcard `*` while `ENVIRONMENT=production`.
+- `EMAIL_ENABLED=true` while `ENVIRONMENT=production` with empty `SMTP_HOST`.
 - `PAYMENT_PROVIDER=razorpay` without `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`.
 - `PAYMENT_PROVIDER=stripe` without both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 
 ## 2. PostgreSQL Setup & Migrations
-`DATABASE_URL` supports PostgreSQL (`postgresql://user:pass@host:5432/dbname`) with automatic connection pooling (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`, `pool_pre_ping=True`) and `postgres://` URL normalization. SQLite remains active for local dev when `DATABASE_URL=sqlite:///./subsense_local.db`.
+`DATABASE_URL` supports PostgreSQL (`postgresql://user:pass@host:5432/dbname`) with automatic connection pooling (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`, `pool_pre_ping=True`) and `postgres://` URL normalization in both [`backend/app/db/database.py`](../backend/app/db/database.py) and [`backend/alembic/env.py`](../backend/alembic/env.py). SQLite remains active for local development when `DATABASE_URL=sqlite:///./subsense.db` (or `sqlite:///./subsense_local.db`).
 
-Run migrations:
+Run migrations on PostgreSQL or SQLite:
 ```bash
 cd backend
 alembic upgrade head
+alembic current
 ```
 
-### Backup & Restore Procedure
-Backup (custom compressed archive):
-```bash
-pg_dump --format=custom --no-owner --file=subsense_backup_$(date +%Y%m%d_%H%M%S).dump "$DATABASE_URL"
-```
-
-Restore:
-```bash
-pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" subsense_backup_YYYYMMDD_HHMMSS.dump
-```
+### Backup, Integrity Check & Restore Procedure
+1. **Verify target database health & active migration revision before backup:**
+   ```bash
+   cd backend
+   alembic current
+   pg_isready -d "$DATABASE_URL"
+   ```
+2. **Backup (custom compressed archive with consistent snapshot):**
+   ```bash
+   pg_dump --format=custom --no-owner --no-privileges --file="subsense_backup_$(date +%Y%m%d_%H%M%S).dump" "$DATABASE_URL"
+   ```
+3. **Verify backup archive table of contents before relying on it:**
+   ```bash
+   pg_restore --list subsense_backup_YYYYMMDD_HHMMSS.dump | head -n 30
+   ```
+4. **Restore (clean target swap + post-restore Alembic & row-count check):**
+   ```bash
+   pg_restore --clean --if-exists --no-owner --no-privileges --dbname="$DATABASE_URL" subsense_backup_YYYYMMDD_HHMMSS.dump
+   cd backend && alembic current
+   ```
 
 ## 3. SMTP Email Delivery Setup
 Set the following environment variables in production to enable transactional emails via Python `smtplib` (`EMAIL_ENABLED=true`):

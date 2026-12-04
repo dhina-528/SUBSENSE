@@ -291,20 +291,27 @@ def create_manual_invoice(
         notes=data.notes,
     )
     db.add(invoice)
-    db.flush()
+    try:
+        db.flush()
 
-    for line_dict in resolved_lines:
-        db.add(InvoiceLine(invoice_id=invoice.id, **line_dict))
+        for line_dict in resolved_lines:
+            db.add(InvoiceLine(invoice_id=invoice.id, **line_dict))
 
-    log_audit(
-        db,
-        action="INVOICE_CREATE",
-        entity_type="invoice",
-        entity_id=str(invoice.id),
-        details=f"Created manual invoice {invoice.invoice_number}",
-        actor=actor,
-    )
-    db.commit()
+        log_audit(
+            db,
+            action="INVOICE_CREATE",
+            entity_type="invoice",
+            entity_id=str(invoice.id),
+            details=f"Created manual invoice {invoice.invoice_number}",
+            actor=actor,
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invoice uniqueness conflict (duplicate invoice number or subscription billing period).",
+        ) from exc
     db.refresh(invoice)
     return invoice
 

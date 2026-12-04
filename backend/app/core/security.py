@@ -115,6 +115,8 @@ def _decode_token_with_purpose(token: str, expected_purpose: str) -> Optional[Di
         purpose = payload.get("purpose", "access")
         if purpose != expected_purpose:
             return None
+        if not payload.get("jti") or not payload.get("sub"):
+            return None
         return payload
     except jwt.PyJWTError:
         return None

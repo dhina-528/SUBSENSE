@@ -141,7 +141,8 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {process.env.NODE_ENV !== 'production' && (
+        {process.env.NODE_ENV !== 'production' &&
+          process.env.NEXT_PUBLIC_APP_ENV !== 'production' && (
           <div className="mt-10 pt-6 border-t border-white/10 space-y-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-stone-grey">
               Local Development Seed Credentials

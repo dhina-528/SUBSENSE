@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import List, Optional, Union
 import uuid
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.plan import Plan
@@ -86,7 +87,11 @@ def generate_renewal_reminders_for_subscription(
             actor=actor,
         )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return []
     for reminder in reminders:
         db.refresh(reminder)
     return reminders

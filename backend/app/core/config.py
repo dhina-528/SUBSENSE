@@ -6,7 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 INSECURE_SECRET_KEYS = {
     "",
     "dev-secret-key-for-subsense-local-development",
-    "CHANGE_ME_TO_A_CRYPTOGRAPHICALLY_RANDOM_SECRET",
+    "change_me_to_a_cryptographically_random_secret",
+    "change-me",
+    "your-secret-key",
+    "subsense-secret-key",
+    "replace_with_random_secret",
     "secret",
     "changeme",
 }
@@ -90,12 +94,21 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         if self.is_production:
-            if self.SECRET_KEY.strip() in INSECURE_SECRET_KEYS or len(self.SECRET_KEY.strip()) < 32:
+            stripped_secret = self.SECRET_KEY.strip()
+            if stripped_secret.lower() in INSECURE_SECRET_KEYS or len(stripped_secret) < 32:
                 raise ValueError(
                     "Production startup blocked: SECRET_KEY must be set to a cryptographically strong value (>= 32 chars)."
                 )
             if self.DEBUG:
                 raise ValueError("Production startup blocked: DEBUG must be False in production.")
+            if "*" in self.cors_origins_list:
+                raise ValueError(
+                    "Production startup blocked: CORS_ORIGINS must specify explicit trusted origin(s), not '*'."
+                )
+            if self.EMAIL_ENABLED and not self.SMTP_HOST.strip():
+                raise ValueError(
+                    "Production startup blocked: SMTP_HOST is required when EMAIL_ENABLED=True in production."
+                )
             if self.PAYMENT_PROVIDER.strip().lower() == "razorpay" and (
                 not self.RAZORPAY_KEY_ID.strip()
                 or not self.RAZORPAY_KEY_SECRET.strip()

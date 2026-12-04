@@ -316,3 +316,48 @@ def test_token_revocation_refresh_rotation_and_single_use_reset(client, seeded_u
 
     # Pre-reset active session must now be invalidated (401)
     assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {pre_reset_access}"}).status_code == 401
+
+
+def test_production_cors_smtp_guardrails_seed_block_and_logout_ownership(client, seeded_users, monkeypatch):
+    import pytest
+    from app.core.config import Settings
+    from app.db import seed as seed_module
+
+    # Production blocks wildcard CORS and empty SMTP_HOST when EMAIL_ENABLED=True
+    with pytest.raises(ValueError, match="CORS_ORIGINS"):
+        Settings(
+            _env_file=None,
+            ENVIRONMENT="production",
+            DEBUG=False,
+            SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+            CORS_ORIGINS="*",
+        )
+    with pytest.raises(ValueError, match="SMTP_HOST"):
+        Settings(
+            _env_file=None,
+            ENVIRONMENT="production",
+            DEBUG=False,
+            SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+            EMAIL_ENABLED=True,
+            SMTP_HOST="",
+        )
+
+    # Seed script CLI refuses production execution
+    monkeypatch.setattr(seed_module.settings, "ENVIRONMENT", "production")
+    with pytest.raises(RuntimeError, match="production"):
+        seed_module.main()
+
+    # Logout ownership check: customer 1 cannot revoke customer 2's refresh token
+    c1_login = client.post("/api/v1/auth/login", json={"email": "cust1@subsense.io", "password": "Client@2026!"}).json()
+    c2_login = client.post("/api/v1/auth/login", json={"email": "cust2@subsense.io", "password": "Client@2026!"}).json()
+
+    logout_c1 = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {c1_login['access_token']}"},
+        json={"refresh_token": c2_login["refresh_token"]},
+    )
+    assert logout_c1.status_code == 200
+
+    # Customer 2's refresh token must remain valid
+    c2_refresh = client.post("/api/v1/auth/refresh", json={"refresh_token": c2_login["refresh_token"]})
+    assert c2_refresh.status_code == 200

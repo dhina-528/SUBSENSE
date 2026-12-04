@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
 from app.db.base import Base
+from app.db.database import normalize_database_url
 
 config = context.config
 
@@ -15,7 +16,7 @@ target_metadata = Base.metadata
 
 
 def get_database_url() -> str:
-    return os.environ.get("DATABASE_URL", settings.DATABASE_URL)
+    return normalize_database_url(os.environ.get("DATABASE_URL", settings.DATABASE_URL))
 
 
 def run_migrations_offline() -> None:

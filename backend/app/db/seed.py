@@ -384,6 +384,10 @@ def seed_development_data(db: Session) -> dict:
 
 
 def main():
+    if settings.is_production:
+        raise RuntimeError(
+            "Refusing to seed development demo credentials when ENVIRONMENT=production."
+        )
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:

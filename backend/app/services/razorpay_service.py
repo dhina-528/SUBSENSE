@@ -20,6 +20,7 @@ from app.schemas.payment import (
     RazorpayVerifyResponse,
 )
 from app.services.audit_service import create_notification, log_audit
+from app.services.email_service import send_invoice_notification_email
 from app.services.payment_gateway.razorpay_provider import (
     RazorpayPaymentProvider,
     inr_to_paise,
@@ -90,6 +91,19 @@ def _apply_invoice_settlement(
             notif_type="success",
             entity_type="Invoice",
             entity_id=str(invoice.id),
+        )
+
+
+def _notify_razorpay_settlement_email(invoice: Invoice, amount_inr: Decimal) -> None:
+    if invoice.customer and invoice.customer.email:
+        send_invoice_notification_email(
+            to_email=invoice.customer.email,
+            customer_name=invoice.customer.contact_name or invoice.customer.company_name,
+            invoice_number=invoice.invoice_number,
+            total_amount=f"{amount_inr:.2f}",
+            due_date=str(invoice.due_date),
+            event=invoice.status,
+            currency="INR",
         )
 
 
@@ -381,6 +395,8 @@ def verify_and_settle_razorpay_payment(
         db.rollback()
         raise
 
+    _notify_razorpay_settlement_email(invoice, expected_inr)
+
     return RazorpayVerifyResponse(
         verified=True,
         idempotent_replay=False,
@@ -646,6 +662,8 @@ def handle_razorpay_webhook(
     except Exception:
         db.rollback()
         raise
+
+    _notify_razorpay_settlement_email(invoice, expected_inr)
 
     return {
         "status": "ok",
