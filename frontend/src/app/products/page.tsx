@@ -270,9 +270,11 @@ export default function ProductsPage() {
             <Button variant="outline" size="sm" onClick={loadProducts} className="gap-1.5">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </Button>
-            <Button variant="primary" size="sm" onClick={openCreateModal} className="gap-1.5">
-              <Plus className="w-4 h-4" /> New Product
-            </Button>
+            {isAdmin && (
+              <Button variant="primary" size="sm" onClick={openCreateModal} className="gap-1.5">
+                <Plus className="w-4 h-4" /> New Product
+              </Button>
+            )}
           </div>
         </div>
 
@@ -365,17 +367,17 @@ export default function ProductsPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(product)}
-                          className="p-1.5 text-espresso hover:bg-blush/40"
-                          title="Edit Product"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        {isAdmin && (
+                      {isAdmin && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditModal(product)}
+                            className="p-1.5 text-espresso hover:bg-blush/40"
+                            title="Edit Product"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -385,8 +387,8 @@ export default function ProductsPage() {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 mt-4 p-3 rounded-lg bg-ivory/70 border border-blush text-xs">
@@ -421,16 +423,18 @@ export default function ProductsPage() {
                       <span className="text-[10.5px] font-bold uppercase tracking-wider text-stone-grey flex items-center gap-1">
                         <Layers className="w-3 h-3" /> Variants ({product.variants.length})
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVariantProduct(product);
-                          setVariantError(null);
-                        }}
-                        className="text-[11px] font-semibold text-crimson hover:underline cursor-pointer"
-                      >
-                        + Add Variant
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVariantProduct(product);
+                            setVariantError(null);
+                          }}
+                          className="text-[11px] font-semibold text-crimson hover:underline cursor-pointer"
+                        >
+                          + Add Variant
+                        </button>
+                      )}
                     </div>
 
                     {product.variants.length > 0 ? (

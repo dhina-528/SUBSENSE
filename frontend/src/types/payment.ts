@@ -1,4 +1,4 @@
-export type PaymentMethod = 'BANK_TRANSFER' | 'CREDIT_CARD' | 'ACH' | 'CHECK' | 'CASH';
+export type PaymentMethod = 'BANK_TRANSFER' | 'CREDIT_CARD' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
 export type PaymentStatus = 'COMPLETED' | 'PENDING' | 'FAILED' | 'REFUNDED';
 
 export interface Payment {

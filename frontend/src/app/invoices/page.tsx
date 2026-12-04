@@ -25,8 +25,10 @@ import { exportInvoiceReceiptCsv } from '@/lib/exportCsv';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   apiRequest,
+  BackendCheckoutSessionResponse,
   BackendCustomer,
   BackendInvoice,
+  BackendPaymentProviderStatus,
   BackendProduct,
   BackendSubscription,
 } from '@/lib/api';
@@ -52,6 +54,7 @@ export default function InvoicesPage() {
   const [customers, setCustomers] = useState<BackendCustomer[]>([]);
   const [products, setProducts] = useState<BackendProduct[]>([]);
   const [subscriptions, setSubscriptions] = useState<BackendSubscription[]>([]);
+  const [providerStatus, setProviderStatus] = useState<BackendPaymentProviderStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -108,6 +111,7 @@ export default function InvoicesPage() {
         apiRequest<BackendInvoice[]>('/invoices?limit=250'),
         apiRequest<BackendProduct[]>('/products?limit=200'),
         apiRequest<BackendSubscription[]>('/subscriptions?limit=250'),
+        apiRequest<BackendPaymentProviderStatus>('/payments/provider-status'),
       ];
       if (isStaffOrAdmin) {
         requests.push(apiRequest<BackendCustomer[]>('/customers?limit=200'));
@@ -116,8 +120,9 @@ export default function InvoicesPage() {
       setRawInvoices(results[0] as BackendInvoice[]);
       setProducts(results[1] as BackendProduct[]);
       setSubscriptions(results[2] as BackendSubscription[]);
-      if (isStaffOrAdmin && results[3]) {
-        setCustomers(results[3] as BackendCustomer[]);
+      setProviderStatus(results[3] as BackendPaymentProviderStatus);
+      if (isStaffOrAdmin && results[4]) {
+        setCustomers(results[4] as BackendCustomer[]);
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load invoices.');
@@ -273,7 +278,29 @@ export default function InvoicesPage() {
     }
   };
 
-  const openPayModal = (inv: Invoice) => {
+  const openPayModal = async (inv: Invoice) => {
+    if (providerStatus && !providerStatus.is_simulated_mode) {
+      setBusyInvoiceId(inv.id);
+      try {
+        const session = await apiRequest<BackendCheckoutSessionResponse>(
+          '/payments/checkout-session',
+          {
+            method: 'POST',
+            body: JSON.stringify({ invoice_id: inv.id }),
+          }
+        );
+        if (session.checkout_url && typeof window !== 'undefined') {
+          window.location.href = session.checkout_url;
+          return;
+        }
+        setErrorMessage('Payment gateway did not provide a checkout URL.');
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Unable to start checkout session.');
+      } finally {
+        setBusyInvoiceId(null);
+      }
+      return;
+    }
     setPayTarget(inv);
     setPayAmount(inv.balanceDue.toFixed(2));
     setPayMethod('CREDIT_CARD');

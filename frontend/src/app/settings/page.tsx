@@ -49,8 +49,8 @@ export default function SettingsPage() {
     setIsLoadingUsers(true);
     setErrorMessage(null);
     try {
-      const data = await apiRequest<BackendUser[]>('/auth/users');
-      setUsers(data);
+      const res = await apiRequest<{ data?: BackendUser[] } | BackendUser[]>('/auth/users');
+      setUsers(Array.isArray(res) ? res : (res.data ?? []));
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Unable to load RBAC user directory.'
@@ -77,20 +77,28 @@ export default function SettingsPage() {
     }
     setIsCreatingStaff(true);
     try {
-      const created = await apiRequest<BackendUser>('/auth/register-staff', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: staffName.trim(),
-          email: staffEmail.trim(),
-          password: staffPassword,
-          role: staffRole,
-        }),
-      });
+      const res = await apiRequest<{ user?: BackendUser; data?: BackendUser } | BackendUser>(
+        '/auth/register-staff',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: staffName.trim(),
+            email: staffEmail.trim(),
+            password: staffPassword,
+            role: staffRole,
+          }),
+        }
+      );
+      const created = 'email' in res ? res : (res.user ?? res.data);
       setIsStaffModalOpen(false);
       setStaffName('');
       setStaffEmail('');
       setStaffPassword('');
-      setSuccessMessage(`Provisioned ${created.role} account for ${created.email}.`);
+      setSuccessMessage(
+        created
+          ? `Provisioned ${created.role} account for ${created.email}.`
+          : 'Provisioned staff account.'
+      );
       await loadUsers();
     } catch (err) {
       setStaffError(err instanceof Error ? err.message : 'Failed to create staff account.');

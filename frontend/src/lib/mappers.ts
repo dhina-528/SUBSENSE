@@ -144,7 +144,7 @@ export function mapBackendPaymentToPayment(
     amount: toNumber(pay.amount),
     paymentMethod: pay.payment_method,
     paymentDate: pay.payment_date,
-    status: 'COMPLETED',
+    status: (pay.status as Payment['status']) || 'COMPLETED',
     note: pay.note ?? undefined,
     recordedByUserName: 'Finance Ledger',
     createdAt: pay.created_at,

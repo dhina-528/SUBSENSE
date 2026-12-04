@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CreditCard, Plus, Search, RefreshCw } from 'lucide-react';
+import { CreditCard, Plus, Search, RefreshCw, ShieldCheck, ExternalLink } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -12,13 +12,15 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   apiRequest,
+  BackendCheckoutSessionResponse,
   BackendCustomer,
   BackendInvoice,
   BackendPayment,
+  BackendPaymentProviderStatus,
 } from '@/lib/api';
 import { toNumber } from '@/lib/mappers';
 
-type PaymentMethod = 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH';
+type PaymentMethod = 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
 
 export default function PaymentsPage() {
   const { currentRole } = useAuth();
@@ -27,6 +29,7 @@ export default function PaymentsPage() {
   const [payments, setPayments] = useState<BackendPayment[]>([]);
   const [invoices, setInvoices] = useState<BackendInvoice[]>([]);
   const [customers, setCustomers] = useState<BackendCustomer[]>([]);
+  const [providerStatus, setProviderStatus] = useState<BackendPaymentProviderStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -36,7 +39,7 @@ export default function PaymentsPage() {
   const [page, setPage] = useState(1);
   const pageSize = 8;
 
-  // Simulated Payment Modal
+  // Payment Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState('');
   const [amount, setAmount] = useState('');
@@ -53,6 +56,7 @@ export default function PaymentsPage() {
       const reqs: Promise<unknown>[] = [
         apiRequest<BackendPayment[]>('/payments?limit=250'),
         apiRequest<BackendInvoice[]>('/invoices?limit=250'),
+        apiRequest<BackendPaymentProviderStatus>('/payments/provider-status'),
       ];
       if (isStaffOrAdmin) {
         reqs.push(apiRequest<BackendCustomer[]>('/customers?limit=200'));
@@ -60,8 +64,9 @@ export default function PaymentsPage() {
       const res = await Promise.all(reqs);
       setPayments(res[0] as BackendPayment[]);
       setInvoices(res[1] as BackendInvoice[]);
-      if (isStaffOrAdmin && res[2]) {
-        setCustomers(res[2] as BackendCustomer[]);
+      setProviderStatus(res[2] as BackendPaymentProviderStatus);
+      if (isStaffOrAdmin && res[3]) {
+        setCustomers(res[3] as BackendCustomer[]);
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load payments.');
@@ -72,6 +77,35 @@ export default function PaymentsPage() {
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  // Verify redirect return from external Stripe Checkout session
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session_id');
+    const invoiceId = params.get('invoice_id');
+    if (sessionId && invoiceId) {
+      (async () => {
+        try {
+          const verified = await apiRequest<BackendPayment>('/payments/verify', {
+            method: 'POST',
+            body: JSON.stringify({ invoice_id: invoiceId, session_id: sessionId }),
+          });
+          setSuccessMessage(
+            `Gateway payment ${verified.payment_number} (${formatCurrency(
+              toNumber(verified.amount)
+            )}) verified and reconciled.`
+          );
+          window.history.replaceState({}, '', '/payments');
+          await loadData();
+        } catch (err) {
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Unable to verify external checkout session.'
+          );
+        }
+      })();
+    }
   }, [loadData]);
 
   const invoiceMap = useMemo(() => new Map(invoices.map((i) => [i.id, i])), [invoices]);
@@ -98,13 +132,17 @@ export default function PaymentsPage() {
         p.payment_number.toLowerCase().includes(q) ||
         (inv?.invoice_number || '').toLowerCase().includes(q) ||
         (cust?.company_name || '').toLowerCase().includes(q) ||
+        (p.provider_transaction_id || '').toLowerCase().includes(q) ||
         (p.note || '').toLowerCase().includes(q);
       return matchesMethod && matchesSearch;
     });
   }, [payments, invoiceMap, customerMap, searchQuery, methodFilter]);
 
   const totalCollected = useMemo(
-    () => payments.reduce((sum, p) => sum + toNumber(p.amount), 0),
+    () =>
+      payments
+        .filter((p) => (p.status || 'COMPLETED') === 'COMPLETED')
+        .reduce((sum, p) => sum + toNumber(p.amount), 0),
     [payments]
   );
 
@@ -124,19 +162,42 @@ export default function PaymentsPage() {
     setIsModalOpen(true);
   };
 
-  const handleRecordPayment = async (e: React.FormEvent) => {
+  const handleGatewayCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-
-    const parsedAmount = Number(amount);
-    if (!selectedInvoiceId || Number.isNaN(parsedAmount) || parsedAmount <= 0) {
-      setFormError('Select an open invoice and enter a valid positive payment amount.');
+    if (!selectedInvoiceId) {
+      setFormError('Select an open invoice.');
       return;
     }
 
     setIsSaving(true);
     try {
-      const created = await apiRequest<BackendPayment>('/payments', {
+      if (providerStatus && !providerStatus.is_simulated_mode) {
+        const session = await apiRequest<BackendCheckoutSessionResponse>(
+          '/payments/checkout-session',
+          {
+            method: 'POST',
+            body: JSON.stringify({ invoice_id: selectedInvoiceId }),
+          }
+        );
+        if (session.checkout_url && typeof window !== 'undefined') {
+          window.location.href = session.checkout_url;
+          return;
+        }
+        setFormError('Gateway did not return a checkout URL.');
+        return;
+      }
+
+      const parsedAmount = Number(amount);
+      if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+        setFormError('Enter a valid positive payment amount.');
+        return;
+      }
+
+      const targetPath = isStaffOrAdmin
+        ? '/payments'
+        : `/invoices/${selectedInvoiceId}/payments`;
+      const created = await apiRequest<BackendPayment>(targetPath, {
         method: 'POST',
         body: JSON.stringify({
           invoice_id: selectedInvoiceId,
@@ -154,11 +215,13 @@ export default function PaymentsPage() {
       );
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to record payment.');
+      setFormError(err instanceof Error ? err.message : 'Unable to process payment.');
     } finally {
       setIsSaving(false);
     }
   };
+
+  const isLiveGateway = Boolean(providerStatus && !providerStatus.is_simulated_mode);
 
   return (
     <DashboardShell>
@@ -166,33 +229,42 @@ export default function PaymentsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-blush">
           <div>
             <h1 className="text-2xl font-extrabold text-espresso tracking-tight">
-              Payments &amp; Cash Collections
+              Payments &amp; Gateway Settlements
             </h1>
             <p className="text-xs text-stone-grey mt-1">
-              Track customer settlements and process simulated invoice payments with automatic balance reconciliation.
+              Track customer settlements, external gateway transactions, and reconciled invoice balances.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={loadData} className="gap-1.5">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={openPaymentModal}
-              disabled={openInvoices.length === 0}
-              className="gap-1.5"
-            >
-              <Plus className="w-4 h-4" /> Simulate Payment
-            </Button>
+            {(isLiveGateway || providerStatus?.simulated_allowed) && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={openPaymentModal}
+                disabled={openInvoices.length === 0}
+                className="gap-1.5"
+              >
+                {isLiveGateway ? <ExternalLink className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {isLiveGateway ? 'Pay via Gateway' : 'Simulate Payment (Dev)'}
+              </Button>
+            )}
           </div>
         </div>
 
         <FeedbackBanner
-          variant="info"
-          message={`Total Settled Ledger: ${formatCurrency(
-            totalCollected
-          )} across ${payments.length} transaction(s). Payments recorded here run in simulated ledger mode.`}
+          variant={isLiveGateway ? 'success' : 'info'}
+          message={
+            isLiveGateway
+              ? `Live Gateway Active (${providerStatus?.active_provider.toUpperCase()}): Total settled ledger ${formatCurrency(
+                  totalCollected
+                )}. Webhooks & checkout sessions are processed via signed gateway verification.`
+              : `Development Simulated Mode (${providerStatus?.active_provider.toUpperCase() || 'SIMULATED'}): Total settled ledger ${formatCurrency(
+                  totalCollected
+                )}. Simulated payments do not charge live payment cards.`
+          }
         />
 
         {errorMessage && (
@@ -222,13 +294,13 @@ export default function PaymentsPage() {
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search payment #, invoice #, customer..."
+              placeholder="Search payment #, invoice #, txn ref..."
               className="w-full pl-8 pr-3 py-2 text-xs bg-ivory rounded-lg border border-blush text-espresso focus:outline-none focus:ring-1 focus:ring-crimson"
             />
           </div>
 
           <div className="flex items-center gap-1 bg-ivory p-1 rounded-lg border border-blush text-xs flex-wrap">
-            {(['ALL', 'CREDIT_CARD', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH'] as const).map((m) => (
+            {(['ALL', 'CREDIT_CARD', 'STRIPE', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => {
@@ -264,9 +336,9 @@ export default function PaymentsPage() {
                   <tr className="bg-ivory/70 border-b border-blush text-stone-grey font-bold text-[10.5px] uppercase tracking-wider">
                     <th className="py-3.5 px-4">Payment #</th>
                     <th className="py-3.5 px-4">Invoice &amp; Account</th>
-                    <th className="py-3.5 px-4">Method</th>
+                    <th className="py-3.5 px-4">Provider &amp; Method</th>
                     <th className="py-3.5 px-4">Payment Date</th>
-                    <th className="py-3.5 px-4">Note</th>
+                    <th className="py-3.5 px-4">Reference / Note</th>
                     <th className="py-3.5 px-4 text-right">Amount</th>
                     <th className="py-3.5 px-4">Status</th>
                   </tr>
@@ -289,19 +361,26 @@ export default function PaymentsPage() {
                           </p>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-stone-grey-dark">
-                          {pay.payment_method.replace('_', ' ')}
+                          <span className="inline-flex items-center gap-1 font-bold text-espresso">
+                            <ShieldCheck className="w-3 h-3 text-crimson" />
+                            {(pay.provider || 'simulated').toUpperCase()}
+                          </span>
+                          <p className="text-[10px] text-stone-grey">
+                            {pay.payment_method.replace('_', ' ')}
+                          </p>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-stone-grey-dark">
                           {formatDate(pay.payment_date)}
                         </td>
                         <td className="py-3.5 px-4 text-stone-grey max-w-xs truncate">
+                          {pay.provider_transaction_id ? `${pay.provider_transaction_id} · ` : ''}
                           {pay.note || '—'}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-extrabold text-emerald-800">
                           {formatCurrency(toNumber(pay.amount))}
                         </td>
                         <td className="py-3.5 px-4">
-                          <StatusBadge status="COMPLETED" size="sm" />
+                          <StatusBadge status={pay.status || 'COMPLETED'} size="sm" />
                         </td>
                       </tr>
                     );
@@ -325,10 +404,14 @@ export default function PaymentsPage() {
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          title="Simulate Invoice Payment"
-          subtitle="Record a full or partial payment against a confirmed open invoice"
+          title={isLiveGateway ? 'Gateway Checkout Session' : 'Simulate Invoice Payment (Dev Only)'}
+          subtitle={
+            isLiveGateway
+              ? 'Redirect to hosted payment checkout; never stores card details in SUBSENSE'
+              : 'Development simulation mode — records directly without live card processing'
+          }
         >
-          <form onSubmit={handleRecordPayment} className="space-y-4">
+          <form onSubmit={handleGatewayCheckout} className="space-y-4">
             {formError && <FeedbackBanner variant="error" message={formError} />}
 
             <div>
@@ -358,61 +441,69 @@ export default function PaymentsPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-espresso mb-1">Amount ($) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono bg-ivory border border-blush rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-espresso mb-1">Method *</label>
-                <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
-                >
-                  <option value="CREDIT_CARD">CREDIT_CARD</option>
-                  <option value="BANK_TRANSFER">BANK_TRANSFER</option>
-                  <option value="ACH">ACH</option>
-                  <option value="CHECK">CHECK</option>
-                  <option value="CASH">CASH</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-espresso mb-1">Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
-                />
-              </div>
-            </div>
+            {!isLiveGateway && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-espresso mb-1">Amount ($) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      required
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className="w-full px-3 py-2 text-xs font-mono bg-ivory border border-blush rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-espresso mb-1">Method *</label>
+                    <select
+                      value={method}
+                      onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                      className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
+                    >
+                      <option value="CREDIT_CARD">CREDIT_CARD (Simulated)</option>
+                      <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+                      <option value="ACH">ACH</option>
+                      <option value="CHECK">CHECK</option>
+                      <option value="CASH">CASH</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-espresso mb-1">Date *</label>
+                    <input
+                      type="date"
+                      required
+                      value={paymentDate}
+                      onChange={(e) => setPaymentDate(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-espresso mb-1">Memo / Reference</label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
-              />
-            </div>
+                <div>
+                  <label className="block text-xs font-semibold text-espresso mb-1">Memo / Reference</label>
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-ivory border border-blush rounded-lg"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="flex justify-end gap-2 pt-3 border-t border-blush">
               <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" size="sm" disabled={isSaving}>
-                {isSaving ? 'Recording...' : 'Confirm Simulated Payment'}
+                {isSaving
+                  ? 'Processing...'
+                  : isLiveGateway
+                  ? 'Continue to Stripe Checkout'
+                  : 'Confirm Simulated Payment'}
               </Button>
             </div>
           </form>

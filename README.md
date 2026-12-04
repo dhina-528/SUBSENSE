@@ -57,10 +57,10 @@
 
 ### 🟢 The SUBSENSE Full-Stack Operating Model
 - Unified **18-route** Next.js 15 App Router frontend wired to **FastAPI**
-- **63 OpenAPI paths** across 14 backend routers under `/api/v1`
-- JWT access/refresh auth + **RBAC** (`ADMIN`, `STAFF`, `CUSTOMER` IDOR isolation)
-- Idempotent cycle-key billing runs + safe formula-sanitized CSV exports
-- **SQLAlchemy + Alembic** migrations (`a97e8bba47b1`) & idempotent dev seeding
+- **68 OpenAPI paths** across 14 backend routers under `/api/v1`
+- JWT access/refresh revocation + single-use reset tokens + **RBAC** (`ADMIN`, `STAFF`, `CUSTOMER` IDOR isolation)
+- Pluggable payment gateway (`StripePaymentProvider` + HMAC webhooks & dev simulation mode) + configurable SMTP email dispatch
+- **SQLAlchemy + Alembic** migrations (`b4c2d19e8f10`) supporting SQLite (dev) & pooled PostgreSQL (production)
 
 </td>
 </tr>
@@ -71,7 +71,7 @@
 | **Product** | **SUBSENSE** — *Turn Every Subscription Into Intelligent Revenue.* |
 | **Target Domain** | B2B SaaS, IT Managed Service Providers (MSPs), Cloud Agencies & SMEs |
 | **Engineering Team** | **Team SENTINELS** — KGiSL Institute of Technology (`2026–2027`) |
-| **Specs & Contracts** | [Architecture](docs/architecture.md) · [API Contracts](docs/api-contracts.md) · [Database Schema](docs/database-schema.md) · [RBAC Matrix](docs/user-roles.md) |
+| **Specs & Runbooks** | [Architecture](docs/architecture.md) · [API Contracts](docs/api-contracts.md) · [Database Schema](docs/database-schema.md) · [RBAC Matrix](docs/user-roles.md) · [Deployment & Ops](docs/deployment-and-operations.md) |
 
 ---
 
@@ -110,10 +110,10 @@ SUBSENSE uses a warm, eye-fatigue-reducing editorial palette defined in [`fronte
 | Module | Verified Full-Stack Capabilities | Status |
 | :--- | :--- | :---: |
 | **Invoices & Billing Engine** | Manual draft invoices, idempotent `/invoices/generate-billing-run`, draft confirm/cancel, itemized inspector, CSV receipt export | 🟢 Live API |
-| **Payments Ledger** | Simulated invoice payment settlement (`CREDIT_CARD`, `BANK_TRANSFER`, `ACH`, `CHECK`, `CASH`) with automatic invoice balance reconciliation | 🟢 Simulated Mode |
+| **Payments & Gateway** | Pluggable gateway abstraction (`StripePaymentProvider` checkout, server `/verify`, HMAC `Stripe-Signature` webhooks, event deduplication) + explicitly badged Dev Simulation mode | 🟢 Gateway Ready (`Stripe` needs external keys) |
 | **Discounts & Taxes** | Admin-only `%`/fixed promotional codes with live `/discounts/validate/{code}` tester; simple & compound regional tax rules with calculator | 🟢 Live API |
-| **Smart Renewals** | Upcoming renewal horizon view, duplicate-safe 7/3/1-day reminder generation, reminder dispatch, and renewal execution | 🟢 Live API |
-| **Auth, Notifications & Settings** | Real JWT login/refresh/reset, Customer registration, >8-char password complexity enforcement, notification center, and Admin user provisioning | 🟢 Live API |
+| **Smart Renewals & SMTP** | Upcoming renewal horizon, duplicate-safe 7/3/1-day reminder generation, SMTP dispatch (`email_service.py`), and early renewal execution | 🟢 Live API (SMTP needs external host) |
+| **Auth, Revocation & Settings** | JWT login/refresh rotation/logout revocation (`RevokedToken` + `token_version`), single-use reset tokens, and Admin RBAC management | 🟢 Live API |
 
 ### 3.3 Deterministic Revenue Intelligence Suite
 | Module | Verified Full-Stack Capabilities | Status |
@@ -137,17 +137,17 @@ flowchart LR
         Pages --> Utils["lib/calculator.ts, validation.ts, exportCsv.ts"]
     end
 
-    subgraph API ["Backend — FastAPI (63 OpenAPI Paths under /api/v1)"]
+    subgraph API ["Backend — FastAPI (68 OpenAPI Paths under /api/v1)"]
         Gateway["main.py + CORS + /health"]
         Gateway --> CoreRouters["auth, customers, products, plans, taxes, discounts, notifications"]
-        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments, renewals, dashboard, intelligence"]
-        CoreRouters --> Services["services/ (audit, billing, dashboard, intelligence, payment, quotation, renewal, subscription)"]
+        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments/webhooks, renewals, dashboard, intelligence"]
+        CoreRouters --> Services["services/ (audit, billing, dashboard, email, intelligence, payment + gateway, quotation, renewal, subscription)"]
         OpsRouters --> Services
     end
 
-    subgraph Data ["Persistence — SQLAlchemy + Alembic (a97e8bba47b1)"]
-        Services --> ORM["Relational ORM Models + Audit/History Tables"]
-        ORM --> DB[("SQLite (Local Dev) / PostgreSQL (Production)")]
+    subgraph Data ["Persistence — SQLAlchemy + Alembic (b4c2d19e8f10)"]
+        Services --> ORM["Relational ORM Models, RevokedTokens & WebhookEvents"]
+        ORM --> DB[("SQLite (Local Dev) / PostgreSQL 16 (Production)")]
     end
 
     ApiClient -->|"HTTP JSON + JWT"| Gateway
@@ -243,7 +243,7 @@ npm run dev
 
 | Suite | Command | Verified Result |
 | :--- | :--- | :--- |
-| **Backend Pytest** | `cd backend; python -m pytest -v` | **10/10 passed** (Auth, RBAC, IDOR isolation, prod config guard, sanitized `/health`, billing idempotency, lifecycle, intelligence, seeding) |
+| **Backend Pytest** | `cd backend; python -m pytest -v` | **15/15 passed** (Auth, token revocation/rotation, single-use reset, RBAC/IDOR, prod validation, SMTP mocks, Stripe checkout/webhook idempotency, PostgreSQL dialect/pool, billing, intelligence) |
 | **Frontend TypeScript** | `cd frontend; npx tsc --noEmit` | **Passed (0 errors)** |
 | **Frontend ESLint** | `cd frontend; npm run lint` | **Passed (0 errors)** |
 | **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **4/4 passed** (`> 8`-char policy, RBAC guards, billing calculator, CSV injection sanitization) |
@@ -258,12 +258,17 @@ npm run dev
 
 ```text
 SUBSENSE/
+├── deploy/
+│   └── nginx.conf.example          # HTTPS TLS termination & reverse proxy template
+├── docker-compose.yml              # PostgreSQL 16 + FastAPI Backend + Next.js Frontend stack
 ├── docs/
 │   ├── api-contracts.md            # REST endpoint specifications
 │   ├── architecture.md             # System & billing engine design
 │   ├── database-schema.md          # Relational schema & DDL reference
+│   ├── deployment-and-operations.md# PostgreSQL backup/restore, SMTP, Stripe & rollback guide
 │   └── user-roles.md               # Admin / Staff / Customer RBAC matrix
 ├── frontend/
+│   ├── Dockerfile                  # Production multi-stage Next.js container build
 │   ├── .env.example                # Frontend API base URL template (opt-in tracked)
 │   ├── .gitignore                  # Ignores .env* while preserving !.env.example
 │   ├── tests/
@@ -282,20 +287,20 @@ SUBSENSE/
 │       ├── lib/                    # api.ts, mappers.ts, calculator.ts, exportCsv.ts, formatters.ts, validation.ts
 │       └── types/                  # TypeScript domain definitions
 └── backend/
-    ├── .env.example                # Sanitized environment variable template
+    ├── Dockerfile                  # Production FastAPI container (alembic upgrade + uvicorn)
+    ├── .env.example                # Sanitized env template (DB, SMTP, Stripe, CORS, JWT)
     ├── alembic.ini                 # Alembic migration configuration
-    ├── alembic/                    # Initial SUBSENSE schema revision (a97e8bba47b1)
-    ├── requirements.txt            # FastAPI, SQLAlchemy, PyJWT, bcrypt, Alembic, pytest
-    ├── tests/                      # pytest fixtures + auth, RBAC, lifecycle, billing & intelligence suites
+    ├── alembic/                    # Revisions a97e8bba47b1 & b4c2d19e8f10
+    ├── requirements.txt            # FastAPI, SQLAlchemy, psycopg/psycopg2, PyJWT, bcrypt, Alembic, pytest
+    ├── tests/                      # 15 pytest specs (auth/revocation, email, payment gateway, migrations, billing, intelligence)
     └── app/
-        ├── main.py                 # App lifespan, DB init, CORS, /health, 14 API routers
-        ├── core/                   # config.py, dependencies.py, security.py
-        ├── db/                     # database.py, base.py, seed.py
-        ├── models/                 # SQLAlchemy ORM models (incl. AuditLog, Notification, SubscriptionHistory)
-        ├── routers/                # 14 FastAPI routers (63 OpenAPI path entries)
+        ├── main.py                 # App lifespan, DB init, CORS, sanitized /health, 14 API routers
+        ├── core/                   # config.py (prod validator), dependencies.py (revocation), security.py (JTI/TV)
+        ├── db/                     # database.py (PG pool + URL norm), base.py, seed.py
+        ├── models/                 # SQLAlchemy ORM models (incl. RevokedToken, PaymentWebhookEvent)
+        ├── routers/                # 14 FastAPI routers (68 OpenAPI path entries)
         ├── schemas/                # Pydantic v2 request/response schemas
-        ├── services/               # audit, billing, dashboard, intelligence, payment, quotation, renewal, subscription
-        └── utils/                  # date_utils.py
+        └── services/               # audit, billing, dashboard, email, intelligence, payment_gateway/, payment, quotation, renewal, subscription
 ```
 
 </details>
@@ -310,17 +315,16 @@ SUBSENSE/
 | **Phase 2** | **Core Management UI & Interactive Dashboard** | `██████████` **Complete** — All 18 routes built with charts, drill-downs & safe CSV export |
 | **Phase 3** | **Automated Recurring Billing & Renewal Engine** | `██████████` **Complete** — Idempotent cycle billing, reminders, pause/resume & early renewal |
 | **Phase 4** | **Deterministic Revenue Intelligence Suite** | `██████████` **Complete** — Assistant, renewal risk, health scoreboard & invoice anomaly APIs wired |
-| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 63 OpenAPI paths, Alembic (`a97e8bba47b1`), RBAC & customer IDOR isolation |
-| **Phase 6** | **Testing & Production Hardening** | `████████░░` **Demo Ready / Pre-Prod Hardening** — `pytest` + `node --test` + E2E smoke verified; production deploys require `DEBUG=false`, PostgreSQL `DATABASE_URL`, real SMTP, gateway integration, and JWT/reset-token revocation |
+| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 68 OpenAPI paths, Alembic (`b4c2d19e8f10`), RBAC, token revocation & IDOR isolation |
+| **Phase 6** | **Production Engineering, Testing & Deployment** | `█████████░` **Implemented & Locally Tested / External Providers Required** — Token revocation, single-use resets, PostgreSQL pooling/DDL, mocked SMTP & Stripe checkout/webhooks, Docker Compose & Nginx config implemented and verified; live deployment requires external PostgreSQL instance, live SMTP credentials, and Stripe keys |
 
 ---
 
-## 🛡️ Security, RBAC & Production Notes
-- **Password Policy & Hashing:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character rules across [`security.py`](backend/app/core/security.py) and [`validation.ts`](frontend/src/lib/validation.ts), hashed with `bcrypt`.
-- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, taxes, and discounts; `STAFF` operates customers, products, plans, quotes, billing, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, and payments (backend returns `403` on Pause/Resume and admin routes).
-- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY` or `DEBUG=True`; `dev_reset_token` is suppressed outside development/debug; dev quick-fill credentials on `/login` are stripped in `NODE_ENV=production` builds; `/health` sanitizes DB failure details.
-- **Idempotent Billing & Safe CSV:** Cycle deduplication `(subscription_id, period_start, period_end)` prevents double-billing, and CSV exports escape spreadsheet formulas (`=`, `+`, `-`, `@`) via [`exportCsv.ts`](frontend/src/lib/exportCsv.ts).
-- **Remaining Limitations (Demo Scope):** Payments settle as simulated internal ledger entries (no Stripe/external gateway); SMTP email delivery and server-side JWT/reset-token blocklists are not yet enabled.
+## 🛡️ Security, RBAC & Production Architecture Notes
+- **Password Policy, Hashing & Token Revocation:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character validation (`bcrypt`), unique JWT `jti` + `token_version`, `RevokedToken` logout & refresh-rotation tracking, and single-use password reset tokens across [`security.py`](backend/app/core/security.py), [`dependencies.py`](backend/app/core/dependencies.py), and [`validation.ts`](frontend/src/lib/validation.ts).
+- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, products, plans, taxes, and discounts; `STAFF` operates customers, quotes, subscriptions, billing, renewals, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, checkout, and close actions.
+- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY`, `DEBUG=True`, or `PAYMENT_PROVIDER=stripe` without secrets; `dev_reset_token` is never returned outside `development`/`local` debug; `/login` quick-fill credentials strip under `NODE_ENV=production`; `/health` sanitizes DB errors.
+- **Pluggable Gateway & SMTP Setup:** [`payment_gateway/`](backend/app/services/payment_gateway/) separates Stripe REST checkout + `Stripe-Signature` HMAC webhooks from dev-only simulated settlements; [`email_service.py`](backend/app/services/email_service.py) supports configurable STARTTLS/SSL SMTP delivery. Live external execution requires providing SMTP host credentials, Stripe API/webhook keys, and a running PostgreSQL instance (`docs/deployment-and-operations.md`).
 
 ---
 

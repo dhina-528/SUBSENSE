@@ -203,9 +203,11 @@ export default function PlansPage() {
             <Button variant="outline" size="sm" onClick={loadPlans} className="gap-1.5">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </Button>
-            <Button variant="primary" size="sm" onClick={openCreateModal} className="gap-1.5">
-              <Plus className="w-4 h-4" /> New Plan
-            </Button>
+            {isAdmin && (
+              <Button variant="primary" size="sm" onClick={openCreateModal} className="gap-1.5">
+                <Plus className="w-4 h-4" /> New Plan
+              </Button>
+            )}
           </div>
         </div>
 
@@ -325,11 +327,11 @@ export default function PlansPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-blush/60">
-                  <Button variant="outline" size="sm" onClick={() => openEditModal(plan)} className="gap-1">
-                    <Edit2 className="w-3 h-3" /> Edit
-                  </Button>
-                  {isAdmin && (
+                {isAdmin && (
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-blush/60">
+                    <Button variant="outline" size="sm" onClick={() => openEditModal(plan)} className="gap-1">
+                      <Edit2 className="w-3 h-3" /> Edit
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -338,8 +340,8 @@ export default function PlansPage() {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

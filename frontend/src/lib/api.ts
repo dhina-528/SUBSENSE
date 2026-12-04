@@ -315,10 +315,32 @@ export interface BackendPayment {
   payment_number: string;
   invoice_id: string;
   amount: string | number;
-  payment_method: 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH';
+  payment_method: 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
   payment_date: string;
+  status?: string;
+  provider?: string;
+  provider_order_id?: string | null;
+  provider_transaction_id?: string | null;
   note?: string | null;
   created_at: string;
+}
+
+export interface BackendPaymentProviderStatus {
+  active_provider: string;
+  is_simulated_mode: boolean;
+  stripe_configured: boolean;
+  simulated_allowed: boolean;
+}
+
+export interface BackendCheckoutSessionResponse {
+  provider: string;
+  is_simulated: boolean;
+  session_id: string;
+  checkout_url?: string | null;
+  status: string;
+  amount: string | number;
+  currency: string;
+  invoice_id: string;
 }
 
 export interface BackendNotification {

@@ -7,6 +7,7 @@ import {
   BackendUser,
   clearStoredTokens,
   getStoredAccessToken,
+  getStoredRefreshToken,
   setStoredTokens,
 } from '@/lib/api';
 
@@ -144,7 +145,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     try {
       if (getStoredAccessToken()) {
-        await apiRequest('/auth/logout', { method: 'POST' });
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ refresh_token: getStoredRefreshToken() }),
+        });
       }
     } catch {
       // Clear local session regardless of network failure
