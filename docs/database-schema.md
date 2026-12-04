@@ -148,11 +148,31 @@ CREATE TABLE invoices (
 CREATE TABLE payments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     invoice_id UUID NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
     payment_number VARCHAR(100) UNIQUE NOT NULL,
     amount NUMERIC(12, 2) NOT NULL,
-    payment_method VARCHAR(50) NOT NULL CHECK (payment_method IN ('CREDIT_CARD', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH')),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    payment_method VARCHAR(50) NOT NULL CHECK (payment_method IN ('CREDIT_CARD', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH', 'RAZORPAY', 'STRIPE')),
     payment_date DATE NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'COMPLETED',
+    provider VARCHAR(50) NOT NULL DEFAULT 'demo',
+    provider_order_id VARCHAR(255) UNIQUE,
+    provider_transaction_id VARCHAR(255) UNIQUE,
+    webhook_event_id VARCHAR(255),
+    failure_reason TEXT,
     note TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Payment Webhook Idempotency Log
+CREATE TABLE webhook_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider VARCHAR(50) NOT NULL,
+    event_id VARCHAR(255) UNIQUE NOT NULL,
+    event_type VARCHAR(100) NOT NULL,
+    payload_hash VARCHAR(64) NOT NULL,
+    processing_status VARCHAR(40) NOT NULL DEFAULT 'PROCESSED',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 ```

@@ -38,6 +38,8 @@ class GatewayWebhookEvent:
     provider_transaction_id: Optional[str]
     amount_paid: Optional[Decimal]
     status: str  # "COMPLETED" | "FAILED" | "IGNORED"
+    currency: Optional[str] = None
+    failure_reason: Optional[str] = None
 
 
 class PaymentGatewayProvider(ABC):

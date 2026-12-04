@@ -15,6 +15,10 @@ from app.schemas.payment import (
     PaymentCreate,
     PaymentResponse,
     ProviderStatusResponse,
+    RazorpayOrderCreateRequest,
+    RazorpayOrderCreateResponse,
+    RazorpayVerifyRequest,
+    RazorpayVerifyResponse,
     VerifyPaymentRequest,
 )
 from app.services.payment_service import (
@@ -22,6 +26,11 @@ from app.services.payment_service import (
     process_gateway_webhook,
     process_payment,
     verify_and_settle_checkout,
+)
+from app.services.razorpay_service import (
+    create_razorpay_order_for_invoice,
+    handle_razorpay_webhook,
+    verify_and_settle_razorpay_payment,
 )
 
 router = APIRouter(prefix="/payments", tags=["Payments & Gateway"])
@@ -31,11 +40,17 @@ router = APIRouter(prefix="/payments", tags=["Payments & Gateway"])
 def get_payment_provider_status(
     current_user: User = Depends(get_current_user),
 ):
-    provider_name = settings.PAYMENT_PROVIDER.strip().lower()
+    provider_name = settings.normalized_payment_provider
+    razorpay_ready = bool(settings.RAZORPAY_KEY_ID.strip() and settings.RAZORPAY_KEY_SECRET.strip())
     stripe_ready = bool(settings.STRIPE_SECRET_KEY.strip() and settings.STRIPE_WEBHOOK_SECRET.strip())
+    public_key = settings.RAZORPAY_KEY_ID.strip() if provider_name == "razorpay" and razorpay_ready else None
     return ProviderStatusResponse(
         active_provider=provider_name,
-        is_simulated_mode=(provider_name == "simulated"),
+        is_demo_mode=settings.is_demo_mode,
+        is_simulated_mode=settings.is_demo_mode,
+        razorpay_configured=razorpay_ready,
+        razorpay_key_id=public_key,
+        razorpay_currency=(settings.RAZORPAY_CURRENCY.strip().upper() or "INR"),
         stripe_configured=stripe_ready,
         simulated_allowed=settings.simulated_payments_allowed,
     )
@@ -124,14 +139,66 @@ def verify_checkout_payment_endpoint(
     )
 
 
+@router.post("/razorpay/order", response_model=RazorpayOrderCreateResponse)
+def create_razorpay_order_endpoint(
+    data: RazorpayOrderCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return create_razorpay_order_for_invoice(
+        db,
+        invoice_id=data.invoice_id,
+        actor=current_user,
+    )
+
+
+@router.post("/razorpay/verify", response_model=RazorpayVerifyResponse)
+def verify_razorpay_payment_endpoint(
+    data: RazorpayVerifyRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return verify_and_settle_razorpay_payment(
+        db,
+        data=data,
+        actor=current_user,
+    )
+
+
+@router.post("/webhooks/razorpay")
+async def razorpay_webhook_endpoint(
+    request: Request,
+    x_razorpay_signature: Optional[str] = Header(default=None, alias="X-Razorpay-Signature"),
+    x_razorpay_event_id: Optional[str] = Header(default=None, alias="X-Razorpay-Event-Id"),
+    db: Session = Depends(get_db),
+):
+    raw_body = await request.body()
+    return handle_razorpay_webhook(
+        db,
+        raw_body=raw_body,
+        signature_header=x_razorpay_signature or "",
+        event_id_header=x_razorpay_event_id,
+    )
+
+
 @router.post("/webhooks/{provider_name}")
 async def payment_webhook_endpoint(
     provider_name: str,
     request: Request,
     stripe_signature: str = Header(default="", alias="Stripe-Signature"),
+    x_razorpay_signature: str = Header(default="", alias="X-Razorpay-Signature"),
+    x_razorpay_event_id: Optional[str] = Header(default=None, alias="X-Razorpay-Event-Id"),
     db: Session = Depends(get_db),
 ):
     raw_body = await request.body()
+    normalized = provider_name.strip().lower()
+    if normalized == "razorpay":
+        return handle_razorpay_webhook(
+            db,
+            raw_body=raw_body,
+            signature_header=x_razorpay_signature,
+            event_id_header=x_razorpay_event_id,
+        )
     return process_gateway_webhook(
         db,
         provider_name=provider_name,

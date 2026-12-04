@@ -1,4 +1,4 @@
-export type PaymentMethod = 'BANK_TRANSFER' | 'CREDIT_CARD' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
+export type PaymentMethod = 'BANK_TRANSFER' | 'CREDIT_CARD' | 'ACH' | 'CHECK' | 'CASH' | 'RAZORPAY' | 'STRIPE';
 export type PaymentStatus = 'COMPLETED' | 'PENDING' | 'FAILED' | 'REFUNDED';
 
 export interface Payment {
@@ -12,6 +12,11 @@ export interface Payment {
   paymentMethod: PaymentMethod;
   paymentDate: string; // YYYY-MM-DD
   status: PaymentStatus;
+  currency?: string;
+  provider?: string;
+  providerOrderId?: string;
+  providerTransactionId?: string;
+  failureReason?: string;
   referenceNumber?: string;
   note?: string;
   recordedByUserName: string;

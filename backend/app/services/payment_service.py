@@ -20,7 +20,7 @@ from app.services.audit_service import create_notification, log_audit
 from app.services.email_service import send_invoice_notification_email
 from app.services.payment_gateway import get_payment_provider
 
-ALLOWED_PAYMENT_METHODS = {"CREDIT_CARD", "BANK_TRANSFER", "ACH", "CHECK", "CASH", "STRIPE"}
+ALLOWED_PAYMENT_METHODS = {"CREDIT_CARD", "BANK_TRANSFER", "ACH", "CHECK", "CASH", "RAZORPAY", "STRIPE"}
 
 
 def generate_payment_number(db: Session) -> str:
@@ -84,6 +84,7 @@ def reconcile_gateway_payment(
     provider_transaction_id: Optional[str],
     payment_date: date,
     note: str,
+    currency: str = "USD",
     actor: Optional[User] = None,
 ) -> tuple[Payment, bool]:
     """
@@ -116,7 +117,9 @@ def reconcile_gateway_payment(
     payment = Payment(
         payment_number=generate_payment_number(db),
         invoice_id=invoice.id,
+        customer_id=invoice.customer_id,
         amount=settled_amount,
+        currency=currency,
         payment_method=method,
         payment_date=payment_date,
         status="COMPLETED",
@@ -212,11 +215,12 @@ def process_payment(
         invoice=invoice,
         amount=data.amount,
         method=method,
-        provider_name="simulated",
+        provider_name=settings.normalized_payment_provider,
         provider_order_id=None,
         provider_transaction_id=None,
         payment_date=data.get_payment_date(),
-        note=data.note or "Simulated development payment settlement",
+        note=data.note or "Simulated demo payment settlement",
+        currency=settings.RAZORPAY_CURRENCY.strip().upper() or "INR",
         actor=actor,
     )
     return payment
@@ -328,6 +332,14 @@ def process_gateway_webhook(
     raw_body: bytes,
     signature_header: str,
 ) -> dict:
+    if provider_name.strip().lower() == "razorpay":
+        from app.services.razorpay_service import handle_razorpay_webhook
+
+        return handle_razorpay_webhook(
+            db,
+            raw_body=raw_body,
+            signature_header=signature_header,
+        )
     provider = get_payment_provider(provider_name)
     event = provider.verify_and_parse_webhook(raw_body=raw_body, signature_header=signature_header)
 
@@ -401,13 +413,16 @@ def process_gateway_webhook(
                 failed_payment = Payment(
                     payment_number=generate_payment_number(db),
                     invoice_id=invoice.id,
+                    customer_id=invoice.customer_id,
                     amount=Decimal("0.01"),
+                    currency="USD",
                     payment_method="STRIPE",
                     payment_date=date.today(),
                     status="FAILED",
                     provider=event.provider,
                     provider_order_id=event.provider_order_id,
                     provider_transaction_id=event.provider_transaction_id,
+                    failure_reason=event.failure_reason or "Payment failed at gateway",
                     note=f"Gateway payment failed ({event.event_type})",
                 )
                 db.add(failed_payment)

@@ -19,8 +19,9 @@ import {
   BackendPaymentProviderStatus,
 } from '@/lib/api';
 import { toNumber } from '@/lib/mappers';
+import { launchRazorpayCheckoutForInvoice } from '@/lib/razorpay';
 
-type PaymentMethod = 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
+type PaymentMethod = 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'RAZORPAY' | 'STRIPE';
 
 export default function PaymentsPage() {
   const { currentRole } = useAuth();
@@ -172,7 +173,43 @@ export default function PaymentsPage() {
 
     setIsSaving(true);
     try {
-      if (providerStatus && !providerStatus.is_simulated_mode) {
+      const activeProvider = (providerStatus?.active_provider || '').toLowerCase();
+      if (activeProvider === 'razorpay') {
+        await launchRazorpayCheckoutForInvoice({
+          invoiceId: selectedInvoiceId,
+          onOrderCreated: (order) => {
+            setIsModalOpen(false);
+            setSuccessMessage(
+              `Razorpay order ${order.order_id} (${formatCurrency(
+                toNumber(order.amount),
+                order.currency || 'INR'
+              )}) initiated. Complete payment inside Razorpay Checkout.`
+            );
+          },
+          onVerifying: () => {
+            setSuccessMessage('Verifying Razorpay signature with SUBSENSE backend...');
+          },
+          onSuccess: async (verified) => {
+            setSuccessMessage(
+              `Verified Razorpay payment ${verified.payment.payment_number} (${formatCurrency(
+                toNumber(verified.payment.amount),
+                verified.payment.currency || 'INR'
+              )}). Invoice status: ${verified.invoice_status}.`
+            );
+            await loadData();
+          },
+          onError: (msg) => {
+            setErrorMessage(msg);
+            loadData();
+          },
+          onDismiss: () => {
+            setSuccessMessage('Razorpay checkout dismissed before payment completion. Invoice remains unpaid.');
+          },
+        });
+        return;
+      }
+
+      if (providerStatus && !providerStatus.is_simulated_mode && !providerStatus.is_demo_mode) {
         const session = await apiRequest<BackendCheckoutSessionResponse>(
           '/payments/checkout-session',
           {
@@ -221,7 +258,12 @@ export default function PaymentsPage() {
     }
   };
 
-  const isLiveGateway = Boolean(providerStatus && !providerStatus.is_simulated_mode);
+  const activeProvider = (providerStatus?.active_provider || 'demo').toLowerCase();
+  const isRazorpayMode = activeProvider === 'razorpay';
+  const isLiveGateway = Boolean(
+    providerStatus && !providerStatus.is_simulated_mode && !providerStatus.is_demo_mode
+  );
+  const displayLedgerCurrency = isRazorpayMode ? 'INR' : 'USD';
 
   return (
     <DashboardShell>
@@ -248,7 +290,11 @@ export default function PaymentsPage() {
                 className="gap-1.5"
               >
                 {isLiveGateway ? <ExternalLink className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                {isLiveGateway ? 'Pay via Gateway' : 'Simulate Payment (Dev)'}
+                {isRazorpayMode
+                  ? 'Pay with Razorpay'
+                  : isLiveGateway
+                  ? 'Pay via Gateway'
+                  : 'Simulate Payment (Dev)'}
               </Button>
             )}
           </div>
@@ -257,13 +303,19 @@ export default function PaymentsPage() {
         <FeedbackBanner
           variant={isLiveGateway ? 'success' : 'info'}
           message={
-            isLiveGateway
+            isRazorpayMode
+              ? `Razorpay Test/Live Gateway Active (INR): Total settled ledger ${formatCurrency(
+                  totalCollected,
+                  'INR'
+                )}. Payments are authorized in Razorpay Standard Checkout and verified server-side via HMAC-SHA256 before marking invoices PAID.`
+              : isLiveGateway
               ? `Live Gateway Active (${providerStatus?.active_provider.toUpperCase()}): Total settled ledger ${formatCurrency(
-                  totalCollected
+                  totalCollected,
+                  displayLedgerCurrency
                 )}. Webhooks & checkout sessions are processed via signed gateway verification.`
-              : `Development Simulated Mode (${providerStatus?.active_provider.toUpperCase() || 'SIMULATED'}): Total settled ledger ${formatCurrency(
+              : `Development Simulated DEMO Mode (${providerStatus?.active_provider.toUpperCase() || 'DEMO'}): Total settled ledger ${formatCurrency(
                   totalCollected
-                )}. Simulated payments do not charge live payment cards.`
+                )}. Simulated DEMO payments do not charge live payment cards.`
           }
         />
 
@@ -300,7 +352,7 @@ export default function PaymentsPage() {
           </div>
 
           <div className="flex items-center gap-1 bg-ivory p-1 rounded-lg border border-blush text-xs flex-wrap">
-            {(['ALL', 'CREDIT_CARD', 'STRIPE', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH'] as const).map((m) => (
+            {(['ALL', 'RAZORPAY', 'CREDIT_CARD', 'STRIPE', 'BANK_TRANSFER', 'ACH', 'CHECK', 'CASH'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => {
@@ -374,10 +426,13 @@ export default function PaymentsPage() {
                         </td>
                         <td className="py-3.5 px-4 text-stone-grey max-w-xs truncate">
                           {pay.provider_transaction_id ? `${pay.provider_transaction_id} · ` : ''}
-                          {pay.note || '—'}
+                          {pay.failure_reason ? `Failed: ${pay.failure_reason}` : pay.note || '—'}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-extrabold text-emerald-800">
-                          {formatCurrency(toNumber(pay.amount))}
+                          {formatCurrency(
+                            toNumber(pay.amount),
+                            pay.currency || (pay.provider === 'razorpay' ? 'INR' : 'USD')
+                          )}
                         </td>
                         <td className="py-3.5 px-4">
                           <StatusBadge status={pay.status || 'COMPLETED'} size="sm" />
@@ -404,9 +459,17 @@ export default function PaymentsPage() {
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          title={isLiveGateway ? 'Gateway Checkout Session' : 'Simulate Invoice Payment (Dev Only)'}
+          title={
+            isRazorpayMode
+              ? 'Pay Invoice via Razorpay (INR)'
+              : isLiveGateway
+              ? 'Gateway Checkout Session'
+              : 'Simulate Invoice Payment (Dev Only)'
+          }
           subtitle={
-            isLiveGateway
+            isRazorpayMode
+              ? 'Server creates a Razorpay Order in INR and verifies payment via HMAC-SHA256'
+              : isLiveGateway
               ? 'Redirect to hosted payment checkout; never stores card details in SUBSENSE'
               : 'Development simulation mode — records directly without live card processing'
           }
@@ -434,7 +497,7 @@ export default function PaymentsPage() {
                   const rem = Math.max(0, toNumber(inv.total_amount) - toNumber(inv.paid_amount));
                   return (
                     <option key={inv.id} value={inv.id}>
-                      {inv.invoice_number} — Balance {formatCurrency(rem)}
+                      {inv.invoice_number} — Balance {formatCurrency(rem, isRazorpayMode ? 'INR' : 'USD')}
                     </option>
                   );
                 })}
@@ -501,6 +564,8 @@ export default function PaymentsPage() {
               <Button type="submit" variant="primary" size="sm" disabled={isSaving}>
                 {isSaving
                   ? 'Processing...'
+                  : isRazorpayMode
+                  ? 'Pay with Razorpay (INR)'
                   : isLiveGateway
                   ? 'Continue to Stripe Checkout'
                   : 'Confirm Simulated Payment'}

@@ -314,22 +314,54 @@ export interface BackendPayment {
   id: string;
   payment_number: string;
   invoice_id: string;
+  customer_id?: string | null;
   amount: string | number;
-  payment_method: 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'STRIPE';
+  currency?: string;
+  payment_method: 'CREDIT_CARD' | 'BANK_TRANSFER' | 'ACH' | 'CHECK' | 'CASH' | 'RAZORPAY' | 'STRIPE';
   payment_date: string;
   status?: string;
   provider?: string;
   provider_order_id?: string | null;
   provider_transaction_id?: string | null;
+  webhook_event_id?: string | null;
+  failure_reason?: string | null;
   note?: string | null;
   created_at: string;
 }
 
 export interface BackendPaymentProviderStatus {
   active_provider: string;
+  is_demo_mode: boolean;
   is_simulated_mode: boolean;
+  razorpay_configured: boolean;
+  razorpay_key_id?: string | null;
+  razorpay_currency: string;
   stripe_configured: boolean;
   simulated_allowed: boolean;
+}
+
+export interface BackendRazorpayOrderResponse {
+  payment_id: string;
+  payment_number: string;
+  invoice_id: string;
+  invoice_number: string;
+  order_id: string;
+  amount: string | number;
+  amount_paise: number;
+  currency: string;
+  key_id: string;
+  status: string;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  reused_existing_order?: boolean;
+}
+
+export interface BackendRazorpayVerifyResponse {
+  verified: boolean;
+  idempotent_replay: boolean;
+  invoice_id: string;
+  invoice_status: string;
+  payment: BackendPayment;
 }
 
 export interface BackendCheckoutSessionResponse {

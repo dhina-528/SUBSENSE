@@ -59,8 +59,8 @@
 - Unified **18-route** Next.js 15 App Router frontend wired to **FastAPI**
 - **68 OpenAPI paths** across 14 backend routers under `/api/v1`
 - JWT access/refresh revocation + single-use reset tokens + **RBAC** (`ADMIN`, `STAFF`, `CUSTOMER` IDOR isolation)
-- Pluggable payment gateway (`StripePaymentProvider` + HMAC webhooks & dev simulation mode) + configurable SMTP email dispatch
-- **SQLAlchemy + Alembic** migrations (`b4c2d19e8f10`) supporting SQLite (dev) & pooled PostgreSQL (production)
+- Dual-mode payment gateway (`RazorpayPaymentProvider` INR Checkout + HMAC webhooks & explicit `DEMO` simulation mode, plus optional Stripe adapter) + configurable SMTP email dispatch
+- **SQLAlchemy + Alembic** migrations (`c9d4e2a17b30`) supporting SQLite (dev) & pooled PostgreSQL (production)
 
 </td>
 </tr>
@@ -110,7 +110,7 @@ SUBSENSE uses a warm, eye-fatigue-reducing editorial palette defined in [`fronte
 | Module | Verified Full-Stack Capabilities | Status |
 | :--- | :--- | :---: |
 | **Invoices & Billing Engine** | Manual draft invoices, idempotent `/invoices/generate-billing-run`, draft confirm/cancel, itemized inspector, CSV receipt export | 🟢 Live API |
-| **Payments & Gateway** | Pluggable gateway abstraction (`StripePaymentProvider` checkout, server `/verify`, HMAC `Stripe-Signature` webhooks, event deduplication) + explicitly badged Dev Simulation mode | 🟢 Gateway Ready (`Stripe` needs external keys) |
+| **Payments & Gateway** | Dual-mode gateway abstraction (`RazorpayPaymentProvider` INR Orders API, Standard Checkout + HMAC verify, `X-Razorpay-Signature` webhooks & deduplication; plus explicit `DEMO` simulation mode and optional Stripe adapter) | 🟢 Test Mode Ready (`Razorpay` Test/Live requires dashboard keys) |
 | **Discounts & Taxes** | Admin-only `%`/fixed promotional codes with live `/discounts/validate/{code}` tester; simple & compound regional tax rules with calculator | 🟢 Live API |
 | **Smart Renewals & SMTP** | Upcoming renewal horizon, duplicate-safe 7/3/1-day reminder generation, SMTP dispatch (`email_service.py`), and early renewal execution | 🟢 Live API (SMTP needs external host) |
 | **Auth, Revocation & Settings** | JWT login/refresh rotation/logout revocation (`RevokedToken` + `token_version`), single-use reset tokens, and Admin RBAC management | 🟢 Live API |
@@ -137,11 +137,11 @@ flowchart LR
         Pages --> Utils["lib/calculator.ts, validation.ts, exportCsv.ts"]
     end
 
-    subgraph API ["Backend — FastAPI (68 OpenAPI Paths under /api/v1)"]
+    subgraph API ["Backend — FastAPI (71 OpenAPI Paths under /api/v1)"]
         Gateway["main.py + CORS + /health"]
         Gateway --> CoreRouters["auth, customers, products, plans, taxes, discounts, notifications"]
-        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments/webhooks, renewals, dashboard, intelligence"]
-        CoreRouters --> Services["services/ (audit, billing, dashboard, email, intelligence, payment + gateway, quotation, renewal, subscription)"]
+        Gateway --> OpsRouters["quotations, subscriptions, invoices, payments/razorpay/webhooks, renewals, dashboard, intelligence"]
+        CoreRouters --> Services["services/ (audit, billing, dashboard, email, intelligence, payment_gateway/, payment, razorpay, quotation, renewal, subscription)"]
         OpsRouters --> Services
     end
 
@@ -243,10 +243,10 @@ npm run dev
 
 | Suite | Command | Verified Result |
 | :--- | :--- | :--- |
-| **Backend Pytest** | `cd backend; python -m pytest -v` | **15/15 passed** (Auth, token revocation/rotation, single-use reset, RBAC/IDOR, prod validation, SMTP mocks, Stripe checkout/webhook idempotency, PostgreSQL dialect/pool, billing, intelligence) |
+| **Backend Pytest** | `cd backend; python -m pytest -v` | **30/30 passed** (15 auth/RBAC/revocation/SMTP/PostgreSQL/billing/Stripe + 15 Razorpay gateway/HMAC/webhook/rollback/DEMO isolation specs) |
 | **Frontend TypeScript** | `cd frontend; npx tsc --noEmit` | **Passed (0 errors)** |
 | **Frontend ESLint** | `cd frontend; npm run lint` | **Passed (0 errors)** |
-| **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **4/4 passed** (`> 8`-char policy, RBAC guards, billing calculator, CSV injection sanitization) |
+| **Frontend Unit Tests** | `cd frontend; node --test tests/subsense.test.mjs` | **5/5 passed** (`> 8`-char policy, RBAC guards, billing calculator, CSV injection sanitization, INR/paise formatting) |
 | **Production Build** | `cd frontend; npm run build` | **Passed** (`22/22` Next.js static pages) |
 
 ---
@@ -265,7 +265,7 @@ SUBSENSE/
 │   ├── api-contracts.md            # REST endpoint specifications
 │   ├── architecture.md             # System & billing engine design
 │   ├── database-schema.md          # Relational schema & DDL reference
-│   ├── deployment-and-operations.md# PostgreSQL backup/restore, SMTP, Stripe & rollback guide
+│   ├── deployment-and-operations.md# PostgreSQL backup/restore, SMTP, Razorpay/Stripe & rollback guide
 │   └── user-roles.md               # Admin / Staff / Customer RBAC matrix
 ├── frontend/
 │   ├── Dockerfile                  # Production multi-stage Next.js container build
@@ -288,19 +288,19 @@ SUBSENSE/
 │       └── types/                  # TypeScript domain definitions
 └── backend/
     ├── Dockerfile                  # Production FastAPI container (alembic upgrade + uvicorn)
-    ├── .env.example                # Sanitized env template (DB, SMTP, Stripe, CORS, JWT)
+    ├── .env.example                # Sanitized env template (DB, SMTP, Razorpay/Stripe, CORS, JWT)
     ├── alembic.ini                 # Alembic migration configuration
-    ├── alembic/                    # Revisions a97e8bba47b1 & b4c2d19e8f10
+    ├── alembic/                    # Revisions a97e8bba47b1, b4c2d19e8f10, c9d4e2a17b30
     ├── requirements.txt            # FastAPI, SQLAlchemy, psycopg/psycopg2, PyJWT, bcrypt, Alembic, pytest
-    ├── tests/                      # 15 pytest specs (auth/revocation, email, payment gateway, migrations, billing, intelligence)
+    ├── tests/                      # 30 pytest specs (auth/revocation, email, Razorpay + Stripe gateway, migrations, billing, intelligence)
     └── app/
         ├── main.py                 # App lifespan, DB init, CORS, sanitized /health, 14 API routers
         ├── core/                   # config.py (prod validator), dependencies.py (revocation), security.py (JTI/TV)
         ├── db/                     # database.py (PG pool + URL norm), base.py, seed.py
-        ├── models/                 # SQLAlchemy ORM models (incl. RevokedToken, PaymentWebhookEvent)
-        ├── routers/                # 14 FastAPI routers (68 OpenAPI path entries)
+        ├── models/                 # SQLAlchemy ORM models (incl. RevokedToken, PaymentWebhookEvent, Payment customer/currency)
+        ├── routers/                # 14 FastAPI routers (71 OpenAPI path entries)
         ├── schemas/                # Pydantic v2 request/response schemas
-        └── services/               # audit, billing, dashboard, email, intelligence, payment_gateway/, payment, quotation, renewal, subscription
+        └── services/               # audit, billing, dashboard, email, intelligence, payment_gateway/, payment, razorpay, quotation, renewal, subscription
 ```
 
 </details>
@@ -315,16 +315,16 @@ SUBSENSE/
 | **Phase 2** | **Core Management UI & Interactive Dashboard** | `██████████` **Complete** — All 18 routes built with charts, drill-downs & safe CSV export |
 | **Phase 3** | **Automated Recurring Billing & Renewal Engine** | `██████████` **Complete** — Idempotent cycle billing, reminders, pause/resume & early renewal |
 | **Phase 4** | **Deterministic Revenue Intelligence Suite** | `██████████` **Complete** — Assistant, renewal risk, health scoreboard & invoice anomaly APIs wired |
-| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 68 OpenAPI paths, Alembic (`b4c2d19e8f10`), RBAC, token revocation & IDOR isolation |
-| **Phase 6** | **Production Engineering, Testing & Deployment** | `█████████░` **Implemented & Locally Tested / External Providers Required** — Token revocation, single-use resets, PostgreSQL pooling/DDL, mocked SMTP & Stripe checkout/webhooks, Docker Compose & Nginx config implemented and verified; live deployment requires external PostgreSQL instance, live SMTP credentials, and Stripe keys |
+| **Phase 5** | **FastAPI Integration, JWT Auth & Migrations** | `██████████` **Complete** — 71 OpenAPI paths, Alembic (`c9d4e2a17b30`), RBAC, token revocation & IDOR isolation |
+| **Phase 6** | **Production Engineering, Testing & Razorpay Gateway** | `█████████░` **Implemented & Mock-Verified / External Credentials Required for Live Mode** — Token revocation, single-use resets, PostgreSQL pooling/DDL, mocked SMTP, full Razorpay Test Mode architecture (INR Orders, Checkout HMAC & `X-Razorpay-Signature` webhooks, `DEMO`/`RAZORPAY` mode isolation), optional Stripe adapter, Docker Compose & Nginx config implemented and verified (`30/30` pytest + `5/5` frontend tests); live external execution requires PostgreSQL instance, live SMTP credentials, and Razorpay Test/Live keys (`PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) |
 
 ---
 
 ## 🛡️ Security, RBAC & Production Architecture Notes
 - **Password Policy, Hashing & Token Revocation:** Enforces `> 8` characters (9+), uppercase, lowercase, and special character validation (`bcrypt`), unique JWT `jti` + `token_version`, `RevokedToken` logout & refresh-rotation tracking, and single-use password reset tokens across [`security.py`](backend/app/core/security.py), [`dependencies.py`](backend/app/core/dependencies.py), and [`validation.ts`](frontend/src/lib/validation.ts).
-- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, products, plans, taxes, and discounts; `STAFF` operates customers, quotes, subscriptions, billing, renewals, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, checkout, and close actions.
-- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY`, `DEBUG=True`, or `PAYMENT_PROVIDER=stripe` without secrets; `dev_reset_token` is never returned outside `development`/`local` debug; `/login` quick-fill credentials strip under `NODE_ENV=production`; `/health` sanitizes DB errors.
-- **Pluggable Gateway & SMTP Setup:** [`payment_gateway/`](backend/app/services/payment_gateway/) separates Stripe REST checkout + `Stripe-Signature` HMAC webhooks from dev-only simulated settlements; [`email_service.py`](backend/app/services/email_service.py) supports configurable STARTTLS/SSL SMTP delivery. Live external execution requires providing SMTP host credentials, Stripe API/webhook keys, and a running PostgreSQL instance (`docs/deployment-and-operations.md`).
+- **RBAC & Customer Tenant Isolation:** `ADMIN` governs users, products, plans, taxes, and discounts; `STAFF` operates customers, quotes, subscriptions, billing, renewals, and intelligence; `CUSTOMER` is strictly isolated via linked `user_id` to self-service portal views, invoices, Razorpay/DEMO checkout, and close actions.
+- **Production Guardrails:** `Settings` in [`config.py`](backend/app/core/config.py) blocks startup when `ENVIRONMENT=production` uses a placeholder/short `SECRET_KEY`, `DEBUG=True`, `PAYMENT_PROVIDER=razorpay` without `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`/`RAZORPAY_WEBHOOK_SECRET`, or `PAYMENT_PROVIDER=stripe` without secrets; `dev_reset_token` is never returned outside `development`/`local` debug; `/login` quick-fill credentials strip under `NODE_ENV=production`; `/health` sanitizes DB errors.
+- **Dual-Mode Gateway (`DEMO` & `RAZORPAY`) & SMTP Setup:** [`payment_gateway/`](backend/app/services/payment_gateway/) explicitly separates Razorpay REST INR Orders + Checkout HMAC-SHA256 verification + `X-Razorpay-Signature` webhooks from dev-only `DEMO` settlements (and never falls back silently from a failed Razorpay attempt to simulated success); [`email_service.py`](backend/app/services/email_service.py) supports configurable STARTTLS/SSL SMTP delivery. Live Razorpay Test Mode verification requires configuring real Razorpay Sandbox keys in `backend/.env` (`docs/deployment-and-operations.md`).
 
 ---
 

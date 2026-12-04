@@ -7,6 +7,7 @@
 Production startup fails fast in [`backend/app/core/config.py`](../backend/app/core/config.py) if:
 - `ENVIRONMENT=production` uses a known placeholder `SECRET_KEY` or fewer than 32 characters.
 - `DEBUG=true` while `ENVIRONMENT=production`.
+- `PAYMENT_PROVIDER=razorpay` without `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`.
 - `PAYMENT_PROVIDER=stripe` without both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 
 ## 2. PostgreSQL Setup & Migrations
@@ -39,13 +40,16 @@ Set the following environment variables in production to enable transactional em
 
 Admin readiness endpoint: `GET /api/v1/notifications/email-status` (never exposes `SMTP_PASSWORD`).
 
-## 4. Stripe Payment Gateway & Webhook Setup
-SUBSENSE routes payments through [`backend/app/services/payment_gateway/`](../backend/app/services/payment_gateway/):
-- `POST /api/v1/payments/checkout-session`: creates a Stripe Checkout Session (or simulated dev session in local development).
-- `POST /api/v1/payments/verify`: server-side payment status verification & idempotent settlement.
-- `POST /api/v1/payments/webhooks/stripe`: validates the `Stripe-Signature` HMAC-SHA256 header (`STRIPE_WEBHOOK_SECRET`) with a 300s timestamp window and deduplicates event IDs in `webhook_events`.
+## 4. Razorpay Payment Gateway & Webhook Setup (plus Optional Stripe / DEMO Modes)
+SUBSENSE routes payments through [`backend/app/services/payment_gateway/`](../backend/app/services/payment_gateway/) with explicit mode separation:
+- `PAYMENT_PROVIDER=demo` (dev default): simulated internal settlement ledger (`POST /api/v1/payments`, `POST /api/v1/invoices/{id}/payments`). Automatically blocked in `ENVIRONMENT=production`.
+- `PAYMENT_PROVIDER=razorpay`: integrates with Razorpay Test/Live Orders API and Standard Checkout (`checkout.razorpay.com/v1/checkout.js`) in INR (`RAZORPAY_CURRENCY=INR`):
+  - `POST /api/v1/payments/razorpay/order`: authenticates user, enforces `CUSTOMER` invoice ownership, computes outstanding INR balance server-side in paise (`amount * 100`), prevents duplicate open orders, and stores a `PENDING` payment record linked by `provider_order_id`.
+  - `POST /api/v1/payments/razorpay/verify`: verifies `HMAC-SHA256(razorpay_order_id + "|" + razorpay_payment_id, RAZORPAY_KEY_SECRET)`, queries Razorpay Payment API server-side for `captured` state + INR currency + exact amount, and atomically marks the invoice `PAID`.
+  - `POST /api/v1/payments/webhooks/razorpay`: verifies raw payload bytes against `X-Razorpay-Signature` using `RAZORPAY_WEBHOOK_SECRET`, deduplicates events in `webhook_events`, and reconciles `payment.captured`, `order.paid`, and `payment.failed` (including out-of-order arrivals).
+  - Security: `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` stay strictly backend-only; only public `RAZORPAY_KEY_ID` is returned to authenticated Checkout callers. Failed Razorpay payments never silently fall back to `DEMO`.
+- Optional `PAYMENT_PROVIDER=stripe`: keeps `/api/v1/payments/checkout-session`, `/api/v1/payments/verify`, and `/api/v1/payments/webhooks/stripe` operational.
 - Card numbers (PAN/CVV) are never transmitted to or stored by SUBSENSE.
-- Direct simulated payments are blocked in `ENVIRONMENT=production`.
 
 ## 5. Docker Compose Production Stack
 ```bash

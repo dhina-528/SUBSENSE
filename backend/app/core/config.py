@@ -46,8 +46,12 @@ class Settings(BaseSettings):
     SMTP_USE_SSL: bool = False
 
     # Configurable Payment Gateway Abstraction (simulated | stripe)
-    PAYMENT_PROVIDER: str = "simulated"
+    PAYMENT_PROVIDER: str = "demo"
     ALLOW_SIMULATED_PAYMENTS: bool = True
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_CURRENCY: str = "INR"
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
     STRIPE_CURRENCY: str = "usd"
@@ -69,10 +73,19 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT.strip().lower() in {"production", "prod"}
 
     @property
+    def normalized_payment_provider(self) -> str:
+        provider = self.PAYMENT_PROVIDER.strip().lower()
+        return "demo" if provider == "simulated" else provider
+
+    @property
+    def is_demo_mode(self) -> bool:
+        return self.normalized_payment_provider == "demo"
+
+    @property
     def simulated_payments_allowed(self) -> bool:
         if self.is_production:
             return False
-        return self.ALLOW_SIMULATED_PAYMENTS and self.PAYMENT_PROVIDER.strip().lower() == "simulated"
+        return self.ALLOW_SIMULATED_PAYMENTS and self.is_demo_mode
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
@@ -83,6 +96,14 @@ class Settings(BaseSettings):
                 )
             if self.DEBUG:
                 raise ValueError("Production startup blocked: DEBUG must be False in production.")
+            if self.PAYMENT_PROVIDER.strip().lower() == "razorpay" and (
+                not self.RAZORPAY_KEY_ID.strip()
+                or not self.RAZORPAY_KEY_SECRET.strip()
+                or not self.RAZORPAY_WEBHOOK_SECRET.strip()
+            ):
+                raise ValueError(
+                    "Production startup blocked: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET are required when PAYMENT_PROVIDER=razorpay."
+                )
             if self.PAYMENT_PROVIDER.strip().lower() == "stripe" and (
                 not self.STRIPE_SECRET_KEY.strip() or not self.STRIPE_WEBHOOK_SECRET.strip()
             ):

@@ -33,6 +33,7 @@ import {
   BackendSubscription,
 } from '@/lib/api';
 import { mapBackendInvoiceToInvoice, toNumber } from '@/lib/mappers';
+import { launchRazorpayCheckoutForInvoice } from '@/lib/razorpay';
 import { Invoice } from '@/types';
 
 type InvFilter = 'ALL' | 'DRAFT' | 'CONFIRMED' | 'PAID' | 'CANCELLED';
@@ -279,7 +280,46 @@ export default function InvoicesPage() {
   };
 
   const openPayModal = async (inv: Invoice) => {
-    if (providerStatus && !providerStatus.is_simulated_mode) {
+    const activeProvider = (providerStatus?.active_provider || '').toLowerCase();
+    if (activeProvider === 'razorpay') {
+      setBusyInvoiceId(inv.id);
+      setErrorMessage(null);
+      try {
+        await launchRazorpayCheckoutForInvoice({
+          invoiceId: inv.id,
+          onOrderCreated: (order) => {
+            setSuccessMessage(
+              `Razorpay order ${order.order_id} (${formatCurrency(
+                toNumber(order.amount),
+                order.currency || 'INR'
+              )}) created for ${inv.invoiceNumber}. Complete payment inside Razorpay Checkout.`
+            );
+          },
+          onVerifying: () => {
+            setSuccessMessage(`Verifying Razorpay payment signature for ${inv.invoiceNumber}...`);
+          },
+          onSuccess: async (verified) => {
+            setSuccessMessage(
+              `Verified Razorpay payment ${verified.payment.payment_number} settled ${inv.invoiceNumber} (${verified.invoice_status}).`
+            );
+            await loadData();
+          },
+          onError: (msg) => {
+            setErrorMessage(msg);
+          },
+          onDismiss: () => {
+            setSuccessMessage(`Razorpay Checkout dismissed for ${inv.invoiceNumber}. Invoice remains unpaid.`);
+          },
+        });
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Unable to initiate Razorpay Checkout.');
+      } finally {
+        setBusyInvoiceId(null);
+      }
+      return;
+    }
+
+    if (providerStatus && !providerStatus.is_simulated_mode && !providerStatus.is_demo_mode) {
       setBusyInvoiceId(inv.id);
       try {
         const session = await apiRequest<BackendCheckoutSessionResponse>(
@@ -513,10 +553,16 @@ export default function InvoicesPage() {
                               <Button
                                 variant="primary"
                                 size="sm"
+                                disabled={busyInvoiceId === inv.id}
                                 onClick={() => openPayModal(inv)}
                                 className="gap-1 text-xs"
                               >
-                                <CreditCard className="w-3 h-3" /> Pay
+                                <CreditCard className="w-3 h-3" />{' '}
+                                {providerStatus?.active_provider?.toLowerCase() === 'razorpay'
+                                  ? busyInvoiceId === inv.id
+                                    ? 'Opening...'
+                                    : 'Pay with Razorpay'
+                                  : 'Pay'}
                               </Button>
                             )}
 

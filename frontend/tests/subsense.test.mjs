@@ -156,3 +156,18 @@ test('exportRevenueReportCsv neutralizes CSV formula injection payloads', () => 
   assert.ok(capturedCsv.includes('"\'=CMD|calc"'));
   assert.ok(capturedCsv.includes('"\'+Enterprise"'));
 });
+
+test('formatCurrency supports INR and paise conversion matches backend server integer paise', () => {
+  const { formatCurrency } = loadTsModule('src/lib/formatters.ts');
+  const { formatPaiseToInr } = loadTsModule('src/lib/razorpay.ts', {
+    '@/lib/api': { apiRequest: async () => ({}) },
+  });
+
+  const inrFormatted = formatCurrency(550, 'INR');
+  assert.ok(inrFormatted.includes('550.00'));
+  assert.ok(inrFormatted.includes('₹'));
+
+  const paiseFormatted = formatPaiseToInr(55000);
+  assert.ok(paiseFormatted.includes('550.00'));
+  assert.ok(paiseFormatted.includes('₹'));
+});
